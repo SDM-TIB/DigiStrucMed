@@ -1,0 +1,17 @@
+# Lemo-Opuscar's Python packages (its requirements.txt and requirements-voice.txt), at the versions used on the laptop
+# on 1 Dec 2026. They run the Kokoro voice, the Whisper speech check and the sound tools of the video step.
+numpy==2.5.5
+scipy==1.18.1
+soundfile==0.14.0
+soxr==1.1.0
+pillow==13.0.0
+fonttools==4.68.0
+kokoro-onnx==0.6.1
+espeakng-loader==0.2.4
+onnxruntime==1.32.0
+edge-tts==7.3.1
+faster-whisper==1.2.1
+ctranslate2==4.9.0
+av==18.1.0
+huggingface-hub==2.4.0
+tokenizers==0.23.3

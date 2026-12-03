@@ -10,6 +10,7 @@
 
 Writer and judge are two different models, so the judge never grades its own writing (Huang 2024, Ji 2026).
 Both run on Groq's free plan; every call is cached, so a question asked again costs nothing."""
+import difflib
 import json
 import os
 import re
@@ -32,6 +33,8 @@ SMALL = set('a an the and or of to in on for with by is are be your you it this 
 # Opening and closing are written by code: the writer kept putting claims in them ("how it helps your heart"), and fixed
 # words need no judge call (TFTS: code owns what recurs).
 OPENING = "Hello. Let's look at what the heart guidelines say about your question."
+# A "what is" answer comes from MedlinePlus, not from the guidelines, so it opens without naming them (approved 21 Nov 2026).
+OPENING_DEFINITION = "Hello. Let's look at what this means."
 # The closing fits the question (approved by Diya 2026-11-21): code picks one fixed sentence by question type, the first
 # type whose words appear in the question (whole words, a plural "s" allowed). No AI writes it, so it holds no claim.
 CLOSINGS = [
@@ -236,6 +239,64 @@ def abbreviations_in(text, meanings):
     return {a: meanings[a] for a in dict.fromkeys(ABBREVIATION.findall(text)) if a in meanings}
 
 
+# A short form as a spoken line may say it, with a hyphenated capital tail ("ACE-I"). Used for spoken lines only, so the
+# slots and the prompts stay as they were.
+SHORT_FORM = re.compile(r'(?<![\w-])[A-Za-z0-9]*[A-Z][A-Za-z0-9]*[A-Z][A-Za-z0-9]*(?:-[A-Z][A-Za-z0-9]*)*(?!\w)')
+
+
+def typed_by_patient(short, question):
+    """A short form the patient wrote in the question ("ICD", "sglt2"), or its plural: the patient knows it, so it stays."""
+    words = set(re.findall(r'[a-z0-9]+(?:-[a-z0-9]+)*', (question or '').lower()))
+    low = short.lower()
+    return low in words or (low.endswith('s') and low[:-1] in words)
+
+
+def spell_out(text, meanings, question=''):
+    """1 Dec 2026: each short form in a spoken line becomes the graph's own meaning of it (dl:fullForm, the meaning the
+    writer and the judge already see), so the patient hears words and the voice never reads "HF" as "H-Chef". Short forms
+    inside a meaning are spelled out too (HFpEF -> "HF with preserved ejection fraction" -> "heart failure with preserved
+    ejection fraction"). Nothing is guessed: a short form with two meanings in the graph, or none, stays (code_checks
+    reports it), and so does one the patient typed. Returns the new text and [(short form, what it became)]."""
+    meanings = meanings or {}
+
+    def full(short, depth=0):
+        if depth > 3 or typed_by_patient(short, question) or not meanings.get(short):
+            return None
+        return SHORT_FORM.sub(lambda m: full(m.group(0), depth + 1) or m.group(0), meanings[short])
+
+    swaps = []
+
+    def swap(match):
+        new = full(match.group(0))
+        if new is None:
+            return match.group(0)
+        before = text[:match.start()]
+        if not before.strip() or re.search(r'[.!?]\s*$', before):   # a sentence starts with it
+            new = new[:1].upper() + new[1:]
+        swaps.append((match.group(0), new))
+        return new
+
+    return SHORT_FORM.sub(swap, text), swaps
+
+
+def unexplained_short_forms(text, meanings, question=''):
+    """Short forms in a spoken line that the graph cannot spell out (two meanings, or none) and the patient did not type:
+    the patient would not understand them and the voice may misread them (agreed 1 Dec 2026: such a line gets its one
+    rewrite, and is removed if it still has one)."""
+    return [s for s in dict.fromkeys(SHORT_FORM.findall(text)) if not typed_by_patient(s, question) and not (meanings or {}).get(s)]
+
+
+def spelled(line, meanings, question):
+    """Spells out the line's short forms and records the change, so the page shows it. The judge checks the line after
+    this, so a spelled-out line is checked like any other."""
+    new, swaps = spell_out(line['narration'], meanings, question)
+    if swaps:
+        line.setdefault('changes', []).append({
+            'step': 'spelled out', 'before': line['narration'], 'after': new,
+            'why': '; '.join(f'"{s}" → "{f}"' for s, f in dict.fromkeys(swaps)) + " (the graph's own meanings)."})
+        line['narration'] = new
+
+
 def slots_of(facts, meanings=None, definitions=None):
     """One slot per part-1 fact, in rank order. The statement is the guideline's own sentence; code adds what kind it is,
     its grade, its source, whether it is only a "may" (so the caution check knows), and what its abbreviations mean
@@ -259,6 +320,47 @@ def slots_of(facts, meanings=None, definitions=None):
                           'term': d.get('name') or d['cui'], 'grade': '', 'source': f'UMLS definition of "{d.get("name") or d["cui"]}"',
                           'caution': bool(CAUTION_IN_FACT.search(text)), 'abbreviations': abbreviations_in(text, meanings or {})})
     return slots
+
+
+SPOKEN_DEFINITIONS = {'MEDLINEPLUS'}  # the only definition source a "what is" video speaks (see definition_slots)
+LONGEST_PART = 35   # words; a longer "sentence" in a MedlinePlus summary is nearly always list items glued together
+
+
+def definition_parts(text):
+    """The "What is X?" part of a MedlinePlus summary, cut into sentences, each one slot. The summary's own headings are
+    questions: the first one is skipped and the next one ends the part.
+
+    The part also ends at its first list (22 Nov 2026): the graph's text lost the list marks, so where the items end
+    cannot be known. A list kept as one slot gave a clipped line ("right side weak, left side weak or stiff, left-sided
+    common"), and items without a full stop ran on into the next heading, leaving "... can lead to:" alone. So the
+    sentences before the first list are spoken, and nothing from the list on: the part stops at a sentence ending in ':'
+    or a "sentence" longer than LONGEST_PART words. In the 3,754 MedlinePlus summaries of UMLS 2026AB, 840 had a list part
+    (up to 928 words); with this rule 128 give no part at all, so no video, rather than a clipped one."""
+    text = re.sub(r'\s+([,.;:!?])', r'\1', re.sub(r'\s+', ' ', str(text or ''))).strip()
+    parts = []
+    for sentence in re.split(r'(?<=[.?!:])\s+(?=[A-Z])', text):
+        if sentence.endswith('?'):
+            if parts:
+                break
+            continue
+        if sentence.endswith(':') or len(sentence.split()) > LONGEST_PART:
+            break
+        parts.append(sentence)
+    return parts
+
+
+def definition_slots(definition, meanings=None):
+    """For a "what is X?" question: one slot per part of X's definition, and only when the definition is from MedlinePlus.
+    Its summaries are written by the U.S. National Library of Medicine for patients and are public domain; the graph's
+    MEDLINEPLUS definitions are those summaries (checked 21 Nov 2026 against UMLS MRDEF and medlineplus.gov). Definitions
+    from other UMLS sources are not spoken until their reuse terms are checked."""
+    if not definition or definition.get('source') not in SPOKEN_DEFINITIONS:
+        return []
+    name = definition.get('name') or definition['cui']
+    return [{'n': n, 'fact': f'definition/{definition["cui"]}/{n}', 'statement': part, 'kind': 'definition', 'term': name,
+             'grade': '', 'source': f'MedlinePlus definition of "{name}"', 'caution': bool(CAUTION_IN_FACT.search(part)),
+             'abbreviations': abbreviations_in(part, meanings or {})}
+            for n, part in enumerate(definition_parts(definition.get('definition')), 1)]
 
 
 def meaning_note(slot):
@@ -301,8 +403,9 @@ def stem(word):
     return word[:-1] if len(word) > 3 and word.endswith('e') else word  # "drive" and "driving" both give "driv"
 
 
-def code_checks(line, slot):
-    """Problems a program can see without a model. Each is a reason the judge would also give, found for free."""
+def code_checks(line, slot, question='', meanings=None):
+    """Problems a program can see without a model. Each is a reason the judge would also give, found for free. With the
+    graph's `meanings`, a short form it cannot spell out is a problem too (the patient's own short forms excepted)."""
     problems = []
     narration = str(line.get('narration') or '').strip()
     if not narration:
@@ -317,7 +420,23 @@ def code_checks(line, slot):
     for abbreviation, full in slot.get('abbreviations', {}).items():
         if full is None and abbreviation not in narration:
             problems.append(f'The graph gives {abbreviation} two meanings, so the line must keep it as written.')
+    left = unexplained_short_forms(narration, meanings, question) if meanings is not None else []
+    if left:
+        problems.append(f'The line has a short form the graph cannot spell out: {", ".join(left)}. Say it without the short '
+                        'form, or leave the item out.')
+    if slot.get('kind') == 'definition' and names_term(slot['statement'], slot.get('term')) and not names_term(narration, slot['term']):
+        # 21 Nov 2026: "Heart failure means your heart can't pump enough ..." became "Your heart can't pump enough ...",
+        # a claim about the viewer's own heart, and the judge passed it
+        problems.append(f'The definition says what "{slot["term"]}" means, so the line must name "{slot["term"]}" too.')
     return problems
+
+
+def names_term(text, term):
+    """Whether the words of `term` stand together in `text` (a plural or other ending allowed): "Heart failure means" names
+    "Heart failure"; "Your heart can't pump" does not."""
+    want = [stem(w) for w in plain(term or '')]
+    have = [stem(w) for w in plain(text)]
+    return bool(want) and any(have[i:i + len(want)] == want for i in range(len(have) - len(want) + 1))
 
 
 def screen_problem(line, slot):
@@ -334,12 +453,51 @@ def screen_problem(line, slot):
 
 # ---- 4. judge ----------------------------------------------------------------------------------------------------------------
 
-def judge(judge_llm, line, slot, question, previous):
+def judge(judge_llm, line, slot, question, previous, meanings=None):
     """Code checks first; only a line they pass goes to the judge, and the judge sees only this line's own fact."""
-    problems = code_checks(line, slot)
+    problems = code_checks(line, slot, question, meanings)
     if problems:
         return {'label': 'NOT_SUPPORTED', 'why': ' '.join(problems), 'decided_by': 'code check'}
     return judge_line(judge_llm, line['narration'], [evidence(slot)], topic=question, previous=previous)
+
+
+def why_failed(verdict):
+    """The check's reason in plain words, written by code from the verdict (no model): what the page and the video report
+    show when a line is rewritten or removed."""
+    v = verdict or {}
+    why, by, label = str(v.get('why') or v.get('reason') or '').strip(), v.get('decided_by'), v.get('label')
+    if by == 'second question':
+        named = why.split('named: ', 1)[1] if 'named: ' in why else ''
+        words = list(dict.fromkeys(w.strip() for w in named.split(';') if w.strip() and w.strip() != 'no readable answer'))
+        if words:
+            return ('The line says more than its fact: ' + ', '.join(f'"{w}"' for w in words) +
+                    (' is' if len(words) == 1 else ' are') + ' not in the fact.')
+        return 'Asked again in three ways, the judge said the line adds something the fact does not say.'
+    if by == 'quote check':
+        return 'The judge could not show the words in the fact that support the line (its quote is not in the fact).'
+    if by == 'code check':
+        return why if why and why != 'empty' else 'The line was empty.'
+    if label == 'ERROR':
+        return 'The judge gave no readable answer.'
+    if label == 'CONTRADICTED':
+        return 'The judge found that the fact says the opposite' + (f': {why}' if why else '.')
+    return 'The judge found that the fact does not say this' + (f': {why}' if why else '.')
+
+
+def simpler_words(before, after):
+    """What the plain-words pass changed, as "old words" -> "new words" (code compares the two lines)."""
+    a, b = re.findall(r"[\w'’-]+", before), re.findall(r"[\w'’-]+", after)
+    swaps = []
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(a=[w.lower() for w in a], b=[w.lower() for w in b]).get_opcodes():
+        if op == 'replace':
+            swaps.append(f'"{" ".join(a[i1:i2])}" → "{" ".join(b[j1:j2])}"')
+        elif op == 'delete':
+            swaps.append(f'left out "{" ".join(a[i1:i2])}"')
+        elif op == 'insert':
+            swaps.append(f'added "{" ".join(b[j1:j2])}"')
+    if not swaps:
+        return 'Only small changes in punctuation.'
+    return '; '.join(swaps[:4]) + (' …' if len(swaps) > 4 else '') + '.'
 
 
 def judge_plain(judge_llm, sentence, question, previous):
@@ -399,14 +557,22 @@ def run(question, part1, writer, judge_llm, progress=lambda event: None, meaning
     shows."""
     started, spent = time.perf_counter(), (used(writer) or 0, used(judge_llm) or 0)
     record = {'question': question, 'part1': part1, 'status': 'started'}
-    slots = slots_of(part1.get('facts', []), meanings, part1.get('definitions'))
+    asked = part1.get('definition_of') if part1.get('question_type') == 'definition' else None
+    slots = definition_slots(asked, meanings) if asked else slots_of(part1.get('facts', []), meanings, part1.get('definitions'))
     record['slots'] = slots
     progress({'step': 'facts', 'slots': slots, 'concepts': part1.get('concepts', []), 'funnel': part1.get('funnel'),
-              'queries': part1.get('queries', []),
+              'queries': part1.get('queries', []), 'question_type': part1.get('question_type'), 'definition_of': asked,
               'graph': [{'n': n, 'joins': f.get('joins', []), 'hops': f.get('hops', 0), **f.get('graph', {})}   # for the picture
                         for n, f in enumerate(part1.get('facts', []), 1)]})
     if not slots:
-        record.update(status='no_facts', why='The graph has no fact for this question, so nothing medical can be said.')
+        if asked:
+            name = asked.get('name') or asked['words']
+            record.update(status='no_definition', why=(
+                f'The graph has no definition of "{name}".' if not asked.get('definition') else
+                f'The graph\'s definition of "{name}" is from {asked.get("source") or "an unknown source"}, not from '
+                'MedlinePlus; only MedlinePlus definitions are spoken in a video.'))
+        else:
+            record.update(status='no_facts', why='The graph has no fact for this question, so nothing medical can be said.')
         progress({'step': 'done', 'record': record})
         return record
 
@@ -425,10 +591,15 @@ def run(question, part1, writer, judge_llm, progress=lambda event: None, meaning
         if new and new['narration']:
             line['draft'] = line['narration']
             line.update(narration=new['narration'], on_screen_text=new['on_screen_text'] or line['on_screen_text'])
+            if line['draft'] != line['narration']:   # every change keeps its step, before, after and a plain reason
+                line['changes'] = [{'step': 'plain words', 'before': line['draft'], 'after': line['narration'],
+                                    'why': simpler_words(line['draft'], line['narration'])}]
+    for line in lines:   # code, no model: short forms become the graph's meanings before the judge sees the line
+        spelled(line, meanings, question)
     record.update(title=str(answer.get('title') or ''), skipped=[s for s in answer.get('skipped', []) or [] if isinstance(s, dict)])
     progress({'step': 'written', 'lines': lines, 'skipped': record['skipped']})
 
-    opening, (closing, closing_kind) = OPENING, closing_for(question)
+    opening, (closing, closing_kind) = OPENING_DEFINITION if asked else OPENING, closing_for(question)
     record['closing_kind'] = closing_kind
     record['opening'] = {'sentence': opening, 'label': 'NO_CLAIM', 'why': 'Fixed words written by code.', 'decided_by': 'code'}
     progress({'step': 'checked', 'part': 'opening', 'result': record['opening']})
@@ -436,8 +607,10 @@ def run(question, part1, writer, judge_llm, progress=lambda event: None, meaning
     previous = opening
     for line in lines:
         slot = by_n[line['slot']]
-        line['verdict'] = judge(judge_llm, line, slot, question, previous)
+        line['verdict'] = judge(judge_llm, line, slot, question, previous, meanings)
         line['status'] = 'kept' if line['verdict']['label'] in KEPT else 'failed'
+        if line['status'] == 'failed':
+            line['verdict']['plain'] = why_failed(line['verdict'])
         progress({'step': 'checked', 'part': 'line', 'line': line})
         previous = line['narration']
 
@@ -455,15 +628,24 @@ def run(question, part1, writer, judge_llm, progress=lambda event: None, meaning
         for line in failed:
             new = fixed.get(line['slot'])
             line['first_try'] = {'narration': line['narration'], 'verdict': line['verdict']}
+            reason, changes = why_failed(line['verdict']), line.setdefault('changes', [])
             if new is None:
                 line['status'] = 'dropped'
                 line['verdict'] = {**line['verdict'], 'why': f'{line["verdict"].get("why")} {no_line}'}
+                changes.append({'step': 'removed', 'before': line['narration'], 'after': '', 'why': f'{reason} {no_line}'})
             else:
+                old = line['narration']
                 line.update(narration=new['narration'], on_screen_text=new['on_screen_text'] or line['on_screen_text'])
+                changes.append({'step': 'rewritten', 'before': old, 'after': line['narration'], 'why': reason})
+                spelled(line, meanings, question)   # the rewrite may bring a short form back
                 before = [x['narration'] for x in lines[:lines.index(line)] if x['status'] in ('kept', 'rewritten')]
                 previous = before[-1] if before else opening
-                line['verdict'] = judge(judge_llm, line, by_n[line['slot']], question, previous)
+                line['verdict'] = judge(judge_llm, line, by_n[line['slot']], question, previous, meanings)
                 line['status'] = 'rewritten' if line['verdict']['label'] in KEPT else 'dropped'
+                if line['status'] == 'dropped':
+                    line['verdict']['plain'] = why_failed(line['verdict'])
+                    changes.append({'step': 'removed', 'before': line['narration'], 'after': '',
+                                    'why': 'The rewrite failed the check too. ' + why_failed(line['verdict'])})
             progress({'step': 'checked', 'part': 'line', 'line': line})
 
     kept = [line for line in lines if line['status'] in ('kept', 'rewritten')]
@@ -523,6 +705,7 @@ class Pipeline:
         self.gf = gf
         self.names = gf.load_names()
         self.similar = gf.MeaningLookup(self.names)
+        self.lay = gf.load_lay_names(self.names)
         self.labels, self.total = gf.labels_of(gf.CLAIM_TYPES), gf.claim_total()
         self.meanings = graph_abbreviations()
         self.writer_model = writer_model or WRITER_MODEL
@@ -532,11 +715,37 @@ class Pipeline:
         self.writer = writer or DiskCache(GroqModel(self.writer_model, retry_empty=retry), Path(CACHE + '-writer.jsonl'))
         self.judge = judge_llm or DiskCache(GroqModel(JUDGE_MODEL), Path(CACHE + '-judge.jsonl'))
 
-    def ask(self, question, progress=lambda event: None):
+    def ask(self, question, progress=lambda event: None, confirmed=None):
+        """confirmed: None for a new question; else the guessed concepts the patient picked when asked back ([] = none).
+
+        First of all (DRAFT, 21 Nov 2026): a question that touches an official 112 red flag gets the fixed 112 banner at
+        once, before any look-up or model call. If it describes the person's own symptom now, nothing else follows: no
+        video is made for it."""
         progress({'step': 'graph'})
-        part1 = self.gf.run(question, self.names, self.similar, labels=self.labels, total=self.total)
-        record = run(question, part1, self.writer, self.judge, progress, self.meanings)
-        record['models'] = {'writer': self.writer_model, 'judge': JUDGE_MODEL}
+        flags = self.gf.red_flags(question, self.gf.find_concepts(question, self.names, self.similar, self.lay))
+        now = bool(flags) and self.gf.describes_now(question)
+        if flags:
+            progress({'step': 'emergency', **self.gf.emergency_banner(flags, now)})
+        if now:
+            record = {'question': question, 'status': 'emergency', 'red_flags': [f['id'] for f in flags],
+                      'why': 'The question describes a red-flag symptom the person has now: the page shows the 112 banner '
+                             'and no video is made.'}
+            progress({'step': 'done', 'record': record})
+            return record
+        part1 = self.gf.run(question, self.names, self.similar, labels=self.labels, total=self.total, lay=self.lay,
+                            confirmed=confirmed)
+        if part1.get('status') == 'ask_back':   # nothing is written until the patient says which concept they meant
+            record = {'question': question, 'part1': part1, 'status': 'ask_back', 'candidates': part1['candidates'],
+                      'red_flags': [f['id'] for f in flags]}
+            progress({'step': 'ask_back', 'candidates': part1['candidates'], 'concepts': part1['concepts']})
+            progress({'step': 'done', 'record': record})
+            return record
+        # the patient's line in the video, the writer and the judge all get the question with the confirmed name in place of
+        # a typo or joined word ("what is heartfailure" -> "what is heart failure"); the typed question is kept too
+        said = self.gf.as_named(question, part1.get('concepts', []))
+        record = run(said, part1, self.writer, self.judge, progress, self.meanings)
+        record.update(models={'writer': self.writer_model, 'judge': JUDGE_MODEL}, confirmed=confirmed, typed=question,
+                      red_flags=[f['id'] for f in flags])
         return record
 
 
@@ -547,9 +756,19 @@ def main():
     parser.add_argument('question')
     parser.add_argument('--name', default='question')
     parser.add_argument('--writer-model', default=WRITER_MODEL, help=f'Groq model that writes (default {WRITER_MODEL}); never the judge model')
+    parser.add_argument('--confirm', nargs='*', help='The guessed concepts (CUIs) you meant, when the run asked back; '
+                                                     'give the flag with none for "none of these"')
     args = parser.parse_args()
     show = lambda event: print(event['step'], event.get('part', ''), (event.get('line') or {}).get('status', ''), flush=True)
-    record = Pipeline(writer_model=args.writer_model).ask(args.question, show)
+    record = Pipeline(writer_model=args.writer_model).ask(args.question, show, args.confirm)
+    if record['status'] == 'emergency':
+        print('112: ' + record['why'])
+        return
+    if record['status'] == 'ask_back':
+        for c in record['candidates']:
+            print(f'  did you mean {c["name"]} ({c["cui"]})? you wrote "{c["words"]}", found by {c["method"]}')
+        print('Run again with --confirm <CUI> ... (or --confirm alone for none of these).')
+        return
     save(record, Path(RUNS, f'{args.name}.json'))
     print(json.dumps({k: record.get(k) for k in ('status', 'tokens', 'seconds')}))
     print(record.get('video_prompt') or record.get('why_no_prompt') or record.get('why'))

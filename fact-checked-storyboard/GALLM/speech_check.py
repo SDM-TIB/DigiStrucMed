@@ -33,12 +33,32 @@ def lemo_asr_check():
     return module
 
 
+# Two spellings of one spoken word (British -> American). The voice says both the same, so which one Whisper writes is no
+# content error (1 Dec 2026: "high-fibre" in the script, "high fiber" heard). A fixed list: any other word must still match.
+SAME_WORD = {'fibre': 'fiber', 'centre': 'center', 'litre': 'liter', 'metre': 'meter', 'oedema': 'edema',
+             'anaemia': 'anemia', 'anaemic': 'anemic', 'haemorrhage': 'hemorrhage', 'haemoglobin': 'hemoglobin',
+             'haemodynamic': 'hemodynamic', 'ischaemia': 'ischemia', 'ischaemic': 'ischemic', 'oesophagus': 'esophagus',
+             'oestrogen': 'estrogen', 'paediatric': 'pediatric', 'programme': 'program', 'tumour': 'tumor',
+             'behaviour': 'behavior', 'colour': 'color', 'labour': 'labor', 'favourite': 'favorite', 'ageing': 'aging',
+             'grey': 'gray', 'counselling': 'counseling', 'travelling': 'traveling', 'travelled': 'traveled',
+             'hospitalisation': 'hospitalization', 'organisation': 'organization', 'randomised': 'randomized',
+             'recognise': 'recognize', 'minimise': 'minimize', 'optimise': 'optimize', 'stabilise': 'stabilize',
+             'prioritise': 'prioritize', 'practise': 'practice'}
+
+
+def same_word(word):
+    if word in SAME_WORD:
+        return SAME_WORD[word]
+    return SAME_WORD[word[:-1]] + 's' if word.endswith('s') and word[:-1] in SAME_WORD else word
+
+
 def spoken_words(text, norm_en):
     """Words as they are spoken, the same for the script and for what Whisper wrote."""
     text = re.sub(r'(\d),(\d{3})\b', r'\1\2', text)                                    # 1,000 -> 1000
     text = re.sub(r'(\d+(?:\.\d+)?)\s*%', r'\1 percent', text)                         # 35% -> 35 percent
     text = re.sub(r'(\d+)\.(\d+)', lambda m: f'{m.group(1)} point {" ".join(m.group(2))}', text)   # 1.5 -> 1 point 5
-    return norm_en(text)
+    text = re.sub(r'\b([A-Z]{2,})-(\d+)\b', r'\1\2', text)                             # SGLT-2 -> SGLT2 (Whisper writes both)
+    return [same_word(w) for w in norm_en(text)]
 
 
 def transcribe(model, wav, np, sf, soxr):

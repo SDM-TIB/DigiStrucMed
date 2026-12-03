@@ -1,0 +1,62 @@
+# The whole system with one command, from the fact-checked-storyboard folder:
+#     docker compose -f docker/docker-compose.yml up --build -d
+# Three parts: graph-load fills GraphDB once, graphdb serves the graph, app runs the pipeline and the demo page.
+# Settings come from docker/.env (copy env.example): your Groq key and GraphDB licence are required.
+name: gallm
+
+services:
+  graph-load:
+    image: ontotext/graphdb:11.3.3
+    entrypoint: ["/bin/sh", "/scripts/load-graph.sh"]
+    environment:
+      GDB_JAVA_OPTS: "-Xmx${GRAPHDB_MEMORY:-4g}"
+    volumes:
+      - graphdb-home:/opt/graphdb/home
+      - ${DATA_DIR:-./private-data}/graph:/import:ro
+      - ./graphdb:/config:ro
+      - ./load-graph.sh:/scripts/load-graph.sh:ro
+
+  graphdb:
+    image: ontotext/graphdb:11.3.3
+    depends_on:
+      graph-load:
+        condition: service_completed_successfully
+    environment:
+      # GraphDB 11.3.3 in Docker answers no query without a licence file, even the free one (checked 3 Dec 2026).
+      # Each person uses their own (free from Ontotext); it is mounted read-only, never copied into an image.
+      GDB_JAVA_OPTS: "-Xmx${GRAPHDB_MEMORY:-4g} -Dgraphdb.license.file=/license/graphdb.license"
+    ports:
+      - "127.0.0.1:${GRAPHDB_PORT:-7200}:7200"
+    volumes:
+      - graphdb-home:/opt/graphdb/home
+      - ${GRAPHDB_LICENSE:?Set GRAPHDB_LICENSE in docker/.env to your GraphDB licence file (see README)}:/license/graphdb.license:ro
+    healthcheck:
+      # healthy only when GraphDB really answers a query on the repository (not just when it runs)
+      test: ["CMD-SHELL", "curl -sf -H 'Accept: application/sparql-results+json' --data-urlencode 'query=ASK {}' http://localhost:7200/repositories/dec1_guideline || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: gallm-app:2026-12-03
+    depends_on:
+      graphdb:
+        condition: service_healthy
+    env_file:
+      - path: ${GROQ_ENV_FILE:-.env}
+        required: false
+    environment:
+      GRAPHDB_ENDPOINT: http://graphdb:7200/repositories/dec1_guideline
+      GRAPHDB_WORKBENCH: http://localhost:${GRAPHDB_PORT:-7200}
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-8770}:8770"
+    volumes:
+      - ${DATA_DIR:-./private-data}/gallm-data:/app/GALLM/data:ro
+      - ${DATA_DIR:-./private-data}/runs:/app/GALLM/runs
+
+volumes:
+  graphdb-home:

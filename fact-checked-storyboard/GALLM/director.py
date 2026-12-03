@@ -27,7 +27,7 @@ from GALLM.text_tools import json_object
 
 PROPS = ['none', 'heart model', 'calendar', 'clock', 'car keys', 'ICD device model', 'pill box', 'glass of water',
          'walking shoes', 'blood pressure cuff', 'bathroom scale', 'phone', 'blank notepad', 'tablet showing a heartbeat line',
-         'plate of healthy food', 'stethoscope', 'cigarette pack', 'wine glass', 'bed and pillow']
+         'plate of healthy food', 'stethoscope', 'cigarette pack', 'no-smoking sign', 'wine glass', 'bed and pillow']
 DOCTOR = ['explains', 'points to the prop', 'holds up the prop', 'smiles warmly', 'nods', 'leans forward', 'gestures calmly']
 PATIENT = ['asks the question', 'listens', 'nods', 'looks relieved', 'thinks', 'looks at the prop', 'smiles']
 SHOTS = ['wide', 'medium', 'close-up on doctor', 'close-up on patient', 'close-up on prop']
@@ -51,12 +51,13 @@ PROP_FITS = {
     'plate of healthy food': ['food', 'eat', 'eating', 'diet', 'salt', 'meal', 'meals'],
     'stethoscope': ['check', 'checks', 'check-up', 'check-ups', 'exam', 'examination', 'listen'],
     'cigarette pack': ['smoke', 'smoking', 'cigarette', 'cigarettes', 'tobacco', 'nicotine'],
+    'no-smoking sign': ['smoke', 'smoking', 'cigarette', 'cigarettes', 'tobacco', 'nicotine'],
     'wine glass': ['alcohol', 'wine', 'beer', 'drinking'],
     'bed and pillow': ['sleep', 'sleeping', 'rest', 'night', 'bed', 'apnoea', 'apnea'],
 }
 # Objects that show a risky thing. They may illustrate a line that describes it, never a line that advises against it.
 WARNED_PROPS = {'cigarette pack', 'wine glass'}
-ADVICE_AGAINST = ['avoid', 'stop', 'stopping', 'quit', 'quitting', 'do not', "don't", 'not', 'no', 'never', 'limit', 'cut down',
+ADVICE_AGAINST = ['avoid', 'avoiding', 'avoided', 'stop', 'stops', 'stopped', 'stopping', 'quit', 'quits', 'quitting','do not', "don't", 'not', 'no', 'never', 'limit', 'cut down',
                   'reduce', 'less', 'without']
 SHOWS_PROP = ('points to the prop', 'holds up the prop')
 
@@ -196,27 +197,44 @@ def code_quality(scenes, lines):
 
 HAND_PROPS = {'heart model', 'ICD device model', 'pill box', 'car keys', 'phone', 'glass of water', 'blank notepad',
               'tablet showing a heartbeat line', 'stethoscope', 'walking shoes'}   # small enough to hold up
+NO_SMOKING = 'no-smoking sign'
+NEVER_BY_CODE = {'cigarette pack'}   # a smoking cue can make smokers crave; the code storyboard shows the sign instead
+
+
+def quits_smoking(text):
+    """A line about quitting or avoiding smoking: it names smoking and advises against something."""
+    return has_words(text, PROP_FITS[NO_SMOKING]) and advises_against(text)
 
 
 def code_storyboard(record):
     """A plain storyboard made by code with the same rules the score uses, for a video when no director storyboard is
     given (no AI, no tokens): each medical line shows an object that fits its words (a different one from the line
-    before when another fits), never one the line advises against; the doctor holds up small objects and points to
-    the others; the patient looks at the object, otherwise listens or nods, and smiles at the end."""
+    before when another fits), never one the line advises against and never the cigarette pack; a line about quitting
+    or avoiding smoking always shows the no-smoking sign, which the doctor holds up and points to in turn; the doctor
+    holds up small objects and points to the others; the patient looks at the object, otherwise listens or nods, and
+    smiles at the end."""
     lines = script_lines(record)
-    scenes, previous = [], 'none'
+    scenes, previous, signs = [], 'none', 0
     for i, line in enumerate(lines):
         first, last = i == 0, i == len(lines) - 1
         fits = [p for p in PROP_FITS if p in fitting_props(line['text'])] if line['medical'] else []
         if advises_against(line['text']):
             fits = [p for p in fits if p not in WARNED_PROPS]
-        prop = next((p for p in fits if p != previous), fits[0] if fits else 'none')
+        fits = [p for p in fits if p not in NEVER_BY_CODE]
+        if line['medical'] and quits_smoking(line['text']):
+            prop = NO_SMOKING
+        else:
+            prop = next((p for p in fits if p != previous), fits[0] if fits else 'none')
         if prop == 'none':
             doctor = 'smiles warmly' if first or last else 'explains'
             patient = 'smiles' if last else 'listens' if first or i % 2 else 'nods'
             shot = 'medium'
         else:
-            doctor = 'holds up the prop' if prop in HAND_PROPS else 'points to the prop'
+            if prop == NO_SMOKING:
+                doctor = 'holds up the prop' if signs % 2 == 0 else 'points to the prop'
+                signs += 1
+            else:
+                doctor = 'holds up the prop' if prop in HAND_PROPS else 'points to the prop'
             patient = 'looks at the prop'
             shot = 'close-up on doctor' if doctor == 'holds up the prop' else 'medium'
         scenes.append({'line': line['n'], 'shot': shot, 'doctor': doctor, 'patient': patient, 'prop': prop,

@@ -3,3 +3,7 @@ __pycache__/
 .env
 GALLM/data/
 GALLM/runs/
+
+# the private data package and keys (docker/)
+docker/private-data/
+docker/.env

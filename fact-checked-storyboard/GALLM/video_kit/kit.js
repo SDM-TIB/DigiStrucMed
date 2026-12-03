@@ -305,6 +305,13 @@
     'cigarette pack': () => `<rect x="-20" y="-60" width="11" height="28" rx="2" fill="#ffffff" stroke="#d9d3c4" stroke-width="1.5"/><rect x="-20" y="-60" width="11" height="9" fill="#e3a25c"/>` +
       `<rect x="-4" y="-54" width="11" height="22" rx="2" fill="#ffffff" stroke="#d9d3c4" stroke-width="1.5"/><rect x="-4" y="-54" width="11" height="8" fill="#e3a25c"/>` +
       `<rect x="-34" y="-40" width="68" height="98" rx="5" fill="#e9e4da" stroke="#c4bba9" stroke-width="3"/><rect x="-34" y="-40" width="68" height="22" rx="5" fill="#d7cfbe"/>`,
+    // a cigarette under a red circle with a slash: shown on lines that say quit or avoid smoking (no letters)
+    'no-smoking sign': () => `<circle cx="0" cy="0" r="58" fill="#ffffff"/>` +
+      `<rect x="-46" y="-8" width="72" height="16" rx="2" fill="#ffffff" stroke="#c9c1b0" stroke-width="2"/>` +
+      `<rect x="-46" y="-8" width="22" height="16" rx="2" fill="#e3a25c"/>` +
+      `<rect x="26" y="-8" width="9" height="16" rx="2" fill="#9aa2a6"/>` +
+      `<circle cx="0" cy="0" r="53" fill="none" stroke="#d62f2a" stroke-width="11"/>` +
+      `<line x1="-37" y1="-37" x2="37" y2="37" stroke="#d62f2a" stroke-width="11"/>`,
     'wine glass': () => `<path d="M-30 -60 Q-33 -12 0 -4 Q33 -12 30 -60 Z" fill="#f1f6f8" stroke="#b7c7cf" stroke-width="3"/>` +
       `<path d="M-28 -36 Q-28 -9 0 -6 Q28 -9 28 -36 Z" fill="#9b2335"/><rect x="-3" y="-4" width="6" height="54" fill="#dfe8ec"/>` +
       `<ellipse cx="0" cy="54" rx="26" ry="6" fill="#dfe8ec" stroke="#b7c7cf" stroke-width="2"/>`,

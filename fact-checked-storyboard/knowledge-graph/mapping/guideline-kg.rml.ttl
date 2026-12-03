@@ -1,0 +1,658 @@
+# RML mapping (2026-11-29) of the DigiLearn guideline graph: the mapping rules M of the data integration system
+# DIS = <O, S, M> (Lecture 9). O = ontology/digilearn.ttl, S = the CSV tables the build writes, M = this file.
+# One file with 8 sections, in the order of the EER (29 Nov). Each triples map has its source table, its Lecture 9 type (concept,
+# role or attribute mapping assertion) and the named graph it fills (rr:graph on its subject map). Until 29 Nov each named
+# graph had its own file (kg_mappings_v2, 8 files).
+# First pass (29 Nov): the 46 triples maps of kg_mappings_v2 with no rule changed; rr:graph is the only addition.
+# Section 1 for the ontology of 29 Nov: 7 changes, each marked "change N" where it is. Section 2: change 8.
+# Section 3: changes 9-11. Section 4: change 12. Section 5: change 13 and notes on what its tables must hold.
+# 58 triples maps now; no rule takes its predicate from a table column any more.
+# 30 Nov: section 2's optional claim links in their own tables (SDM-RDFizer writes "nan" for an empty cell in a template).
+
+@prefix dl: <http://digistructmed.org/digilearn/terms/> .
+@prefix map: <http://digistructmed.org/digilearn/mapping/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix ql: <http://semweb.mmlab.be/ns/ql#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix rml: <http://semweb.mmlab.be/ns/rml#> .
+@prefix rr: <http://www.w3.org/ns/r2rml#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@base <http://digistructmed.org/digilearn/mapping/> .
+
+
+#################################################################
+#    1  Guidelines, pages and statements (EER page A)
+#################################################################
+
+# From statements.rml.ttl (v2):
+# RML mapping v2 (2026-11-12) for the DigiLearn guideline graph, ontology/digilearn.ttl v2. Layer "statements":
+# named graph <http://digistructmed.org/digilearn/graph/statements>. What the guidelines say: the guidelines, every statement
+# (recommendation or explanation) with its words, section, page number and grade, and the concepts it names.
+# Sources: CSV tables written by build_kg.py into data/page-facts/kg/tables (column names in each logicalSource below).
+
+# guidelines.csv: guideline_id, title, year, doc_type, sha256
+# Lecture 9: concept + attribute mapping. Named graph: statements.
+map:Guideline a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "guidelines.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/statements> ; rr:template "http://digistructmed.org/digilearn/resource/guideline/{guideline_id}" ; rr:class dl:Guideline ] ;
+    rr:predicateObjectMap [ rr:predicate dl:title ; rr:objectMap [ rml:reference "title" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:year ; rr:objectMap [ rml:reference "year" ; rr:datatype xsd:gYear ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:documentType ; rr:objectMap [ rml:reference "doc_type" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:documentId ; rr:objectMap [ rml:reference "sha256" ] ] .   # change 1: was dl:documentSha256
+
+# facts.csv: fact_id, guideline_id, text, kind, language. Every statement; the two maps below add Recommendation or Explanation
+# Lecture 9: concept + role + attribute mapping. Named graph: statements.
+map:Statement a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "facts.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/statements> ; rr:template "http://digistructmed.org/digilearn/resource/fact/{fact_id}" ; rr:class dl:GuidelineStatement ] ;
+    rr:predicateObjectMap [ rr:predicate dl:text ; rr:objectMap [ rml:reference "text" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:textForm ; rr:objectMap [ rml:reference "kind" ] ] ;   # change 2: was dl:statementKind
+    rr:predicateObjectMap [ rr:predicate dl:language ; rr:objectMap [ rml:reference "language" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:inGuideline ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/guideline/{guideline_id}" ] ] .
+
+# fact_recommendations.csv: fact_id (it has a grade, recommending words, or the model read a recommendation)
+# Lecture 9: concept mapping. Named graph: statements.
+map:Recommendation a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "fact_recommendations.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/statements> ; rr:template "http://digistructmed.org/digilearn/resource/fact/{fact_id}" ; rr:class dl:Recommendation ] .
+
+# fact_explanations.csv: fact_id (all other statements)
+# Lecture 9: concept mapping. Named graph: statements.
+map:Explanation a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "fact_explanations.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/statements> ; rr:template "http://digistructmed.org/digilearn/resource/fact/{fact_id}" ; rr:class dl:Explanation ] .
+
+# change 3: map:StatementPageNumber (fact_pages.csv -> dl:pageNumber on a statement) removed. The EER: the page of a
+# statement is only its onPage link (map:StatementOnPage below); dl:pageNumber is a value of a Page only.
+
+# fact_sections.csv: fact_id, section
+# Lecture 9: attribute mapping. Named graph: statements.
+map:StatementSection a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "fact_sections.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/statements> ; rr:template "http://digistructmed.org/digilearn/resource/fact/{fact_id}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:section ; rr:objectMap [ rml:reference "section" ] ] .
+
+# fact_text_units.csv: fact_id, text_unit (the full IRI of Steffan's text unit)
+# Lecture 9: role mapping. Named graph: statements.
+map:StatementTextUnit a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "fact_text_units.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/statements> ; rr:template "http://digistructmed.org/digilearn/resource/fact/{fact_id}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:fromTextUnit ; rr:objectMap [ rr:template "{text_unit}" ] ] .
+
+# changes 4 and 5: map:ClassOfRecommendation and map:LevelOfEvidence (classes_of_recommendation.csv,
+# levels_of_evidence.csv: one node per grade) removed. The ontology: a class of recommendation and a level of evidence are
+# values, not nodes (Lecture 4: no node types that are only a value).
+
+# fact_classes.csv: fact_id, grade_id (I, IIa, IIb, III)
+# Lecture 9: attribute mapping. Named graph: statements.
+# change 6: was a role mapping, dl:hasClassOfRecommendation -> the node class-of-recommendation/{grade_id}
+map:StatementClass a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "fact_classes.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/statements> ; rr:template "http://digistructmed.org/digilearn/resource/fact/{fact_id}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:classOfRecommendation ; rr:objectMap [ rml:reference "grade_id" ] ] .
+
+# fact_levels.csv: fact_id, level_id (A, B, C, B-R, B-NR, C-LD, C-EO)
+# Lecture 9: attribute mapping. Named graph: statements.
+# change 7: was a role mapping, dl:hasLevelOfEvidence -> the node level-of-evidence/{level_id}
+map:StatementLevel a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "fact_levels.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/statements> ; rr:template "http://digistructmed.org/digilearn/resource/fact/{fact_id}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:levelOfEvidence ; rr:objectMap [ rml:reference "level_id" ] ] .
+
+# fact_umls_concepts.csv: fact_id, cui. Every concept a statement names, once (2026-11-17: dl:names to a second node per kind
+# is gone, as the concept is one node)
+# Lecture 9: role mapping. Named graph: statements.
+map:StatementUMLSConcept a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "fact_umls_concepts.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/statements> ; rr:template "http://digistructmed.org/digilearn/resource/fact/{fact_id}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:mentionsConcept ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ] .
+
+# From pages.rml.ttl (v2):
+# RML mapping v2 (2026-11-12), layer "pages": named graph <http://digistructmed.org/digilearn/graph/pages>.
+# All 2,780 pages of the 204 guideline PDFs with their transcribed text, and the page each statement is on.
+
+# pages.csv: page_id, guideline_id, page, language, text
+# Lecture 9: concept + role + attribute mapping. Named graph: pages.
+map:Page a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "pages.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/pages> ; rr:template "http://digistructmed.org/digilearn/resource/page/{page_id}" ; rr:class dl:Page ] ;
+    rr:predicateObjectMap [ rr:predicate dl:pageNumber ; rr:objectMap [ rml:reference "page" ; rr:datatype xsd:integer ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:language ; rr:objectMap [ rml:reference "language" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:pageText ; rr:objectMap [ rml:reference "text" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:inGuideline ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/guideline/{guideline_id}" ] ] .
+
+# fact_on_page.csv: fact_id, page_id (a table-unit statement is on every page its unit spans)
+# Lecture 9: role mapping. Named graph: pages.
+map:StatementOnPage a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "fact_on_page.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/pages> ; rr:template "http://digistructmed.org/digilearn/resource/fact/{fact_id}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:onPage ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/page/{page_id}" ] ] .
+
+# page_concepts.csv: link_id, page_id, cui, count. A helper count: how often a page names a concept
+# Lecture 9: concept + role + attribute mapping. Named graph: pages.
+map:PageConceptLink a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "page_concepts.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/pages> ; rr:template "http://digistructmed.org/digilearn/resource/page-concept/{link_id}" ; rr:class dl:PageConceptLink ] ;
+    rr:predicateObjectMap [ rr:predicate dl:forPage ; rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/page/{page_id}" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:linkedConcept ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:mentionCount ; rr:objectMap [ rml:reference "count" ; rr:datatype xsd:integer ] ] .
+
+
+#################################################################
+#    2  Claims: what treats, prevents or causes what (EER page A)
+#################################################################
+
+# From claims.rml.ttl (v2):
+# RML mapping v2 (2026-11-12), layer "claims": named graph <http://digistructmed.org/digilearn/graph/claims>.
+# The medical facts made from the model's readings and checked by code: treats, prevents, side effects, interactions and
+# outcomes, each tied to its statement; doses; the patient groups recommendations are for (with age group, sex, pregnancy
+# status and the conditions that define them); and the care providers named.
+
+# claims.csv: path (treats, prevents, side-effect, interaction, outcome-claim), claim_id, class, fact_id, relation_id,
+#   treatment_cui (new on 30 Nov; every claim has exactly one treatment)
+# Lecture 9: concept + role mapping; the class comes from the table column "class". Named graph: claims.
+# A claim is a reified statement (EER of 1 Dec, page A; Lecture 2 p. 54-56): one treatment, one more concept whose role
+# depends on the kind (condition for treatment, prevention and side-effect claims; outcome; second medication), the
+# statement it is in (dl:claimInStatement) and the reading it came from. The treatment is a column of the claim's own row;
+# the second concept of each kind has its own table, with rows only for claims of that kind (the three rules below).
+# Why (30 Nov): SDM-RDFizer fills an empty cell in a template with "nan", so an optional link in a column made 11,606 links
+# to a node concept/nan in the first build of 30 Nov. A table with no empty cells cannot do that.
+map:MedicalClaim a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "claims.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/claims> ; rr:template "http://digistructmed.org/digilearn/resource/{path}/{claim_id}" ] ;
+    rr:predicateObjectMap [ rr:predicate rdf:type ; rr:objectMap [ rr:template "http://digistructmed.org/digilearn/terms/{class}" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:claimInStatement ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/fact/{fact_id}" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:fromReading ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/relation/{relation_id}" ] ] ;
+    # change 8: the treatment, a role rule with a fixed predicate (was in map:ClaimPart, below)
+    rr:predicateObjectMap [ rr:predicate dl:treatmentConcept ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/concept/{treatment_cui}" ] ] .
+
+# claim_conditions.csv: path, claim_id, cui (treatment, prevention and side-effect claims: the condition)
+# Lecture 9: role mapping. Named graph: claims. Change 8.
+map:ClaimCondition a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "claim_conditions.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/claims> ; rr:template "http://digistructmed.org/digilearn/resource/{path}/{claim_id}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:conditionConcept ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ] .
+
+# claim_outcomes.csv: path, claim_id, cui (outcome claims: the outcome)
+# Lecture 9: role mapping. Named graph: claims. Change 8.
+map:ClaimOutcome a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "claim_outcomes.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/claims> ; rr:template "http://digistructmed.org/digilearn/resource/{path}/{claim_id}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:outcomeConcept ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ] .
+
+# claim_second_medications.csv: path, claim_id, cui (interaction claims: the second medication)
+# Lecture 9: role mapping. Named graph: claims. Change 8.
+map:ClaimSecondMedication a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "claim_second_medications.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/claims> ; rr:template "http://digistructmed.org/digilearn/resource/{path}/{claim_id}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:secondMedication ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ] .
+
+# change 8: map:ClaimPart (claim_parts.csv: path, claim_id, property, kind, cui) removed. It took the predicate from the
+# table column "property", so the file did not say which links it made. Its links are now the four rules above.
+# Source change needed in the build: claims.csv gets treatment_cui, the three optional parts get their own tables, and
+# claim_parts.csv is no longer written.
+
+
+#################################################################
+#    3  What the model read: phrases, recommendation readings, relation readings, the model run (EER pages A and B)
+#################################################################
+
+# From readings.rml.ttl (v2):
+# RML mapping v2 (2026-11-12), layer "readings": named graph <http://digistructmed.org/digilearn/graph/readings>.
+# What the model (Level-4, gpt-oss-20b) read in each statement, its words checked by code: the phrases it marked, the
+# recommendation it read (for or against, how strongly, for whom), and the relations between phrases. Every node says its run.
+
+# level4_runs.csv: run_id, model, reasoning, prompt_sha1, dates
+# Lecture 9: concept + attribute mapping. Named graph: readings.
+map:ModelRun a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "level4_runs.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/readings> ; rr:template "http://digistructmed.org/digilearn/resource/annotation-run/{run_id}" ; rr:class dl:ModelRun ] ;
+    rr:predicateObjectMap [ rr:predicate dl:model ; rr:objectMap [ rml:reference "model" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:reasoningEffort ; rr:objectMap [ rml:reference "reasoning" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:promptSha1 ; rr:objectMap [ rml:reference "prompt_sha1" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:runDates ; rr:objectMap [ rml:reference "dates" ] ] .
+
+# level4_entities.csv: entity_id, fact_id, text, start, end, type (the type column is new since 29 Nov: MEDICATION, POPULATION, ...)
+# Lecture 9: concept + role + attribute mapping. Named graph: readings.
+map:MarkedPhrase a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "level4_entities.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/readings> ; rr:template "http://digistructmed.org/digilearn/resource/entity/{entity_id}" ; rr:class dl:MarkedPhrase ] ;
+    rr:predicateObjectMap [ rr:predicate dl:phraseInStatement ; rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/fact/{fact_id}" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:surfaceForm ; rr:objectMap [ rml:reference "text" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:charStart ; rr:objectMap [ rml:reference "start" ; rr:datatype xsd:integer ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:charEnd ; rr:objectMap [ rml:reference "end" ; rr:datatype xsd:integer ] ] ;
+    # change 11: the phrase type is a required single value, so it sits in the phrase's own rule (was map:PhraseType)
+    rr:predicateObjectMap [ rr:predicate dl:phraseType ; rr:objectMap [ rml:reference "type" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:fromRun ; rr:objectMap [ rr:constant <http://digistructmed.org/digilearn/resource/annotation-run/level4> ] ] .
+
+# change 11: map:PhraseType (level4_entity_types.csv: entity_id, type) removed. Every phrase has exactly one type
+# (98,893 of 98,893), so the type is a column of level4_entities.csv and a value in map:MarkedPhrase above.
+# Source change needed in the build: level4_entities.csv gets the type column; level4_entity_types.csv is no longer written.
+
+# level4_entity_mentions.csv: entity_id, mention_id
+# Lecture 9: role mapping. Named graph: readings.
+map:PhraseMention a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "level4_entity_mentions.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/readings> ; rr:template "http://digistructmed.org/digilearn/resource/entity/{entity_id}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:containsMention ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/mention/{mention_id}" ] ] .
+
+# level4_entity_concepts.csv: entity_id, cui
+# Lecture 9: role mapping. Named graph: readings.
+map:PhraseConcept a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "level4_entity_concepts.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/readings> ; rr:template "http://digistructmed.org/digilearn/resource/entity/{entity_id}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:headConcept ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ] .
+
+# level4_assertions.csv: assertion_id, fact_id, status, operation, direction, force, trigger, advice
+# Lecture 9: concept + role + attribute mapping. Named graph: readings.
+map:RecommendationReading a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "level4_assertions.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/readings> ; rr:template "http://digistructmed.org/digilearn/resource/assertion/{assertion_id}" ; rr:class dl:RecommendationReading ] ;
+    rr:predicateObjectMap [ rr:predicate dl:readingInStatement ; rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/fact/{fact_id}" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:status ; rr:objectMap [ rml:reference "status" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:operation ; rr:objectMap [ rml:reference "operation" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:direction ; rr:objectMap [ rml:reference "direction" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:strength ; rr:objectMap [ rml:reference "force" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:trigger ; rr:objectMap [ rml:reference "trigger" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:advice ; rr:objectMap [ rml:reference "advice" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:fromRun ; rr:objectMap [ rr:constant <http://digistructmed.org/digilearn/resource/annotation-run/level4> ] ] .
+
+# change 9: map:ReadingClass (level4_assertion_classes.csv: assertion_id, class) removed. It gave 1,075 readings the type
+# Caution and 277 the type Monitoring; the ontology has neither class, as advice = "avoid" and operation = MONITOR say the same.
+# Source change needed in the build: level4_assertion_classes.csv is no longer written.
+
+# change 10: the roles of a recommendation reading, one rule per role with its predicate written in the rule (was
+# map:ReadingRole, which took the predicate from the column "role" of level4_assertion_roles.csv). A reading can have several
+# phrases in one role (4,910 reading-role pairs have two or more), so each role has its own table, one row per phrase: the
+# course pattern for a link with several values (Amenities and WorkContracts in Homework 8+9).
+# Source change needed in the build: these 5 tables replace level4_assertion_roles.csv.
+
+# level4_reading_targets.csv: assertion_id, entity_id (what the reading is about, e.g. "SGLT2 inhibitor")
+# Lecture 9: role mapping. Named graph: readings.
+map:ReadingTarget a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "level4_reading_targets.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/readings> ; rr:template "http://digistructmed.org/digilearn/resource/assertion/{assertion_id}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:hasTarget ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/entity/{entity_id}" ] ] .
+
+# level4_reading_populations.csv: assertion_id, entity_id (for whom, e.g. "patients with HFpEF")
+# Lecture 9: role mapping. Named graph: readings.
+map:ReadingPopulation a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "level4_reading_populations.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/readings> ; rr:template "http://digistructmed.org/digilearn/resource/assertion/{assertion_id}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:hasPopulation ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/entity/{entity_id}" ] ] .
+
+# level4_reading_conditions.csv: assertion_id, entity_id (under which condition)
+# Lecture 9: role mapping. Named graph: readings.
+map:ReadingCondition a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "level4_reading_conditions.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/readings> ; rr:template "http://digistructmed.org/digilearn/resource/assertion/{assertion_id}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:hasCondition ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/entity/{entity_id}" ] ] .
+
+# level4_reading_outcomes.csv: assertion_id, entity_id (what it aims to change, e.g. "HF hospitalization")
+# Lecture 9: role mapping. Named graph: readings.
+map:ReadingOutcome a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "level4_reading_outcomes.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/readings> ; rr:template "http://digistructmed.org/digilearn/resource/assertion/{assertion_id}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:hasOutcome ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/entity/{entity_id}" ] ] .
+
+# level4_reading_exceptions.csv: assertion_id, entity_id (when not)
+# Lecture 9: role mapping. Named graph: readings.
+map:ReadingException a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "level4_reading_exceptions.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/readings> ; rr:template "http://digistructmed.org/digilearn/resource/assertion/{assertion_id}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:hasException ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/entity/{entity_id}" ] ] .
+
+# level4_relations.csv: relation_id, fact_id, subject, predicate, object, negated, certainty
+# Lecture 9: concept + role + attribute mapping. Named graph: readings.
+map:RelationReading a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "level4_relations.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/readings> ; rr:template "http://digistructmed.org/digilearn/resource/relation/{relation_id}" ; rr:class dl:RelationReading ] ;
+    rr:predicateObjectMap [ rr:predicate dl:relationInStatement ; rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/fact/{fact_id}" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:subjectPhrase ; rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/entity/{subject}" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:objectPhrase ; rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/entity/{object}" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:relationType ; rr:objectMap [ rml:reference "predicate" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:negated ; rr:objectMap [ rml:reference "negated" ; rr:datatype xsd:boolean ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:certainty ; rr:objectMap [ rml:reference "certainty" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:fromRun ; rr:objectMap [ rr:constant <http://digistructmed.org/digilearn/resource/annotation-run/level4> ] ] .
+
+
+#################################################################
+#    4  Patient groups, care providers and doses (EER pages A and C)
+#################################################################
+
+# doses.csv: dose_id, fact_id, text
+# Lecture 9: concept + role + attribute mapping. Named graph: claims.
+map:Dose a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "doses.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/claims> ; rr:template "http://digistructmed.org/digilearn/resource/dose/{dose_id}" ; rr:class dl:Dose ] ;
+    rr:predicateObjectMap [ rr:predicate dl:doseText ; rr:objectMap [ rml:reference "text" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:doseInStatement ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/fact/{fact_id}" ] ] .
+
+# medication_doses.csv: cui, dose_id (the medication named before the dose in the same statement)
+# Lecture 9: role mapping. Named graph: claims.
+map:MedicationDose a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "medication_doses.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/claims> ; rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:hasDose ; rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/dose/{dose_id}" ] ] .
+
+# patient_groups.csv: group_id, name, sex, age_group, pregnancy (the last 3 columns are new since 29 Nov; an empty cell gives no value)
+# Lecture 9: concept + attribute mapping. Named graph: claims.
+map:PatientGroup a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "patient_groups.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/claims> ; rr:template "http://digistructmed.org/digilearn/resource/patient-group/{group_id}" ; rr:class dl:PatientGroup ] ;
+    rr:predicateObjectMap [ rr:predicate dl:name ; rr:objectMap [ rml:reference "name" ] ] ;
+    # change 12: sex, age group and pregnancy are optional single values of the group (were links from
+    # map:GroupCharacteristic to the nodes sex/..., age-group/..., pregnancy-status/...)
+    rr:predicateObjectMap [ rr:predicate dl:sex ; rr:objectMap [ rml:reference "sex" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:ageGroup ; rr:objectMap [ rml:reference "age_group" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:pregnancy ; rr:objectMap [ rml:reference "pregnancy" ] ] .
+
+# change 12: map:GroupCharacteristic (group_characteristics.csv: group_id, property, value_kind, value_id) removed. It took
+# the predicate from the column "property" and linked to a node per value; the ontology makes these values (Lecture 4).
+# No group has two values for one of them (421 rows: sex 190, age group 177, pregnancy 54), so they are columns.
+# Source change needed in the build: patient_groups.csv gets the 3 columns; group_characteristics.csv is no longer written.
+
+# group_definitions.csv: group_id, kind, cui (a condition or stage named in the group's words)
+# Lecture 9: role mapping. Named graph: claims.
+map:GroupDefinition a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "group_definitions.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/claims> ; rr:template "http://digistructmed.org/digilearn/resource/patient-group/{group_id}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:definedBy ; rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ] .
+
+# reading_groups.csv: assertion_id, group_id
+# Lecture 9: role mapping. Named graph: claims.
+map:ReadingGroup a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "reading_groups.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/claims> ; rr:template "http://digistructmed.org/digilearn/resource/assertion/{assertion_id}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:forPatientGroup ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/patient-group/{group_id}" ] ] .
+
+# care_providers.csv: provider_id, name
+# Lecture 9: concept + attribute mapping. Named graph: claims.
+map:CareProvider a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "care_providers.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/claims> ; rr:template "http://digistructmed.org/digilearn/resource/care-provider/{provider_id}" ; rr:class dl:CareProvider ] ;
+    rr:predicateObjectMap [ rr:predicate dl:name ; rr:objectMap [ rml:reference "name" ] ] .
+
+# reading_providers.csv: assertion_id, provider_id (a provider named in the same statement as the recommendation)
+# Lecture 9: role mapping. Named graph: claims.
+map:ReadingProvider a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "reading_providers.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/claims> ; rr:template "http://digistructmed.org/digilearn/resource/assertion/{assertion_id}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:byCareProvider ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/care-provider/{provider_id}" ] ] .
+
+
+#################################################################
+#    5  Concepts, their codes and what UMLS says about them (EER pages A, C and D)
+#################################################################
+
+# From concepts.rml.ttl (v2):
+# RML mapping v2 (2026-11-12), layer "concepts": named graph <http://digistructmed.org/digilearn/graph/concepts>.
+# The UMLS concepts the graph points to, with their names, types and definitions, what UMLS and SNOMED CT relate them to, and
+# their codes; a concept the guidelines name also gets its kinds as types (Disease, Medication, ...). One node per concept
+# (2026-11-17): until then each kind was a node of its own beside the UMLS node, so a statement linked to both and Heart was two
+# nodes. All of it from UMLS 2026AB on this laptop and the UMLS API.
+
+# What the tables of this section must hold (for the build step). RML writes a node for every row of a table and cannot
+# skip rows, so these fixes belong in the tables, not in the rules:
+#   1. medical_concepts.csv: no rows with class Outcome (429 on 17 Nov). The ontology: outcome is a role, not a kind.
+#   2. concept_codes.csv and codes.csv: only concepts that are in umls_concepts.csv. On 17 Nov, 18,757 code rows named
+#      17,722 concepts that are not in the graph (each became a node with no type and no name), and 17,648 codes belonged
+#      to no concept in the graph.
+#   3. the 13 link tables (change 13): only links whose two concepts are both in umls_concepts.csv (8 were not on 17 Nov).
+#   4. umls_broader.csv: also the MED-RT drug -> drug-class links (RELA has_parent to an [EPC] class; 168 in the patch of
+#      29 Nov, graph fixes-2026-11-29).
+
+# medical_concepts.csv: kind (condition, medication, device ...), class (Disease, Medication, Device ...), cui, name. The kind is
+# a type of the concept's own node; its name and ID come from umls_concepts.csv below
+# Lecture 9: concept mapping; the class comes from the table column "class". Named graph: concepts.
+map:MedicalConcept a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "medical_concepts.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/concepts> ; rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ;
+    rr:predicateObjectMap [ rr:predicate rdf:type ; rr:objectMap [ rr:template "http://digistructmed.org/digilearn/terms/{class}" ] ] .
+
+# umls_concepts.csv: cui, name. Every UMLS concept the graph points to, the related ones from UMLS and SNOMED CT included
+# Lecture 9: concept + attribute mapping. Named graph: concepts.
+map:UMLSConcept a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "umls_concepts.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/concepts> ; rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ; rr:class dl:UMLSConcept ] ;
+    rr:predicateObjectMap [ rr:predicate dl:name ; rr:objectMap [ rml:reference "name" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:cui ; rr:objectMap [ rml:reference "cui" ] ] .
+
+# umls_semantic_types.csv: cui, semantic_type (e.g. Disease or Syndrome)
+# Lecture 9: attribute mapping. Named graph: concepts.
+map:SemanticType a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "umls_semantic_types.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/concepts> ; rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:semanticType ; rr:objectMap [ rml:reference "semantic_type" ] ] .
+
+# umls_definitions.csv: cui, definition, source (one per concept, MedlinePlus first, then MeSH, then NCI)
+# Lecture 9: attribute mapping. Named graph: concepts.
+map:Definition a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "umls_definitions.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/concepts> ; rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:definition ; rr:objectMap [ rml:reference "definition" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:definitionSource ; rr:objectMap [ rml:reference "source" ] ] .
+
+# change 13: what UMLS says about concepts, one rule per link (was map:UMLSRelation, which took the predicate from the
+# column "property" of umls_relations.csv). A concept can have many links of one kind, so each link has its own table, one
+# row per link (columns cui, related_cui: "cui <link> related_cui"). The 13 rules are the 13 diamonds of EER page C.
+# Source change needed in the build: these 13 tables replace umls_relations.csv (24,957 rows on 17 Nov).
+
+# umls_broader.csv: cui, related_cui. a more general concept (UMLS is-a; since 29 Nov also the MED-RT drug -> drug-class links) (13,279 links on 17 Nov)
+# Lecture 9: role mapping. Named graph: concepts.
+map:Broader a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "umls_broader.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/concepts> ; rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:broader ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/concept/{related_cui}" ] ] .
+
+# umls_mayTreat.csv: cui, related_cui. UMLS (MED-RT) says this medication may treat that condition (1,220 links on 17 Nov)
+# Lecture 9: role mapping. Named graph: concepts.
+map:MayTreat a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "umls_mayTreat.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/concepts> ; rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:mayTreat ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/concept/{related_cui}" ] ] .
+
+# umls_contraindicatedIn.csv: cui, related_cui. UMLS (MED-RT) says this medication must not be used with that condition (1,097 links on 17 Nov)
+# Lecture 9: role mapping. Named graph: concepts.
+map:ContraindicatedIn a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "umls_contraindicatedIn.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/concepts> ; rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:contraindicatedIn ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/concept/{related_cui}" ] ] .
+
+# umls_causeOf.csv: cui, related_cui. a condition that causes another (SNOMED CT) (3,095 links on 17 Nov)
+# Lecture 9: role mapping. Named graph: concepts.
+map:CauseOf a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "umls_causeOf.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/concepts> ; rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:causeOf ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/concept/{related_cui}" ] ] .
+
+# umls_causativeAgentOf.csv: cui, related_cui. a substance that causes a condition (SNOMED CT) (2,917 links on 17 Nov)
+# Lecture 9: role mapping. Named graph: concepts.
+map:CausativeAgentOf a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "umls_causativeAgentOf.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/concepts> ; rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:causativeAgentOf ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/concept/{related_cui}" ] ] .
+
+# umls_findingSite.csv: cui, related_cui. the body structure a disease or finding affects (SNOMED CT, NCI) (1,648 links on 17 Nov)
+# Lecture 9: role mapping. Named graph: concepts.
+map:FindingSite a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "umls_findingSite.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/concepts> ; rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:findingSite ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/concept/{related_cui}" ] ] .
+
+# umls_hasManifestation.csv: cui, related_cui. a sign or symptom a disease shows (OMIM) (319 links on 17 Nov)
+# Lecture 9: role mapping. Named graph: concepts.
+map:HasManifestation a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "umls_hasManifestation.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/concepts> ; rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:hasManifestation ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/concept/{related_cui}" ] ] .
+
+# umls_hasTherapeuticClass.csv: cui, related_cui. the therapeutic class of a medication (MED-RT) (627 links on 17 Nov)
+# Lecture 9: role mapping. Named graph: concepts.
+map:HasTherapeuticClass a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "umls_hasTherapeuticClass.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/concepts> ; rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:hasTherapeuticClass ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/concept/{related_cui}" ] ] .
+
+# umls_hasDisposition.csv: cui, related_cui. how a substance works (SNOMED CT) (605 links on 17 Nov)
+# Lecture 9: role mapping. Named graph: concepts.
+map:HasDisposition a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "umls_hasDisposition.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/concepts> ; rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:hasDisposition ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/concept/{related_cui}" ] ] .
+
+# umls_hasForm.csv: cui, related_cui. a medication and one of its forms (RxNorm) (16 links on 17 Nov)
+# Lecture 9: role mapping. Named graph: concepts.
+map:HasForm a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "umls_hasForm.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/concepts> ; rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:hasForm ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/concept/{related_cui}" ] ] .
+
+# umls_hasIngredient.csv: cui, related_cui. a drug product and its ingredient (RxNorm) (34 links on 17 Nov)
+# Lecture 9: role mapping. Named graph: concepts.
+map:HasIngredient a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "umls_hasIngredient.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/concepts> ; rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:hasIngredient ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/concept/{related_cui}" ] ] .
+
+# umls_hasActiveIngredient.csv: cui, related_cui. a product and its active ingredient (SNOMED CT) (31 links on 17 Nov)
+# Lecture 9: role mapping. Named graph: concepts.
+map:HasActiveIngredient a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "umls_hasActiveIngredient.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/concepts> ; rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:hasActiveIngredient ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/concept/{related_cui}" ] ] .
+
+# umls_hasTradename.csv: cui, related_cui. a medication and one of its brand names (RxNorm) (69 links on 17 Nov)
+# Lecture 9: role mapping. Named graph: concepts.
+map:HasTradename a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "umls_hasTradename.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/concepts> ; rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:hasTradename ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/concept/{related_cui}" ] ] .
+
+# codes.csv: terminology, code, name
+# Lecture 9: concept + attribute mapping. Named graph: concepts.
+map:Code a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "codes.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/concepts> ; rr:template "http://digistructmed.org/digilearn/resource/code/{terminology}/{code}" ; rr:class dl:Code ] ;
+    rr:predicateObjectMap [ rr:predicate dl:terminology ; rr:objectMap [ rml:reference "terminology" ] ] ;
+    rr:predicateObjectMap [ rr:predicate skos:notation ; rr:objectMap [ rml:reference "code" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:name ; rr:objectMap [ rml:reference "name" ] ] .
+
+# concept_codes.csv: cui, terminology, code
+# Lecture 9: role mapping. Named graph: concepts.
+map:ConceptCode a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "concept_codes.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/concepts> ; rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:hasCode ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/code/{terminology}/{code}" ] ] .
+
+
+#################################################################
+#    6  Mentions and link sets: how the words of a statement are linked to concepts (EER page B)
+#################################################################
+
+# From mentions.rml.ttl (v2):
+# RML mapping v2 (2026-11-12), layer "mentions": named graph <http://digistructmed.org/digilearn/graph/mentions>.
+# How the linker matched words to UMLS: each mention with its exact words and position, the concept chosen and every candidate.
+
+# mentions.csv: mention_id, fact_id, surface, start, end, method, status, cui, record
+# Lecture 9: concept + role + attribute mapping. Named graph: mentions.
+map:Mention a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "mentions.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/mentions> ; rr:template "http://digistructmed.org/digilearn/resource/mention/{mention_id}" ; rr:class dl:Mention ] ;
+    rr:predicateObjectMap [ rr:predicate dl:mentionInStatement ; rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/fact/{fact_id}" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:surfaceForm ; rr:objectMap [ rml:reference "surface" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:charStart ; rr:objectMap [ rml:reference "start" ; rr:datatype xsd:integer ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:charEnd ; rr:objectMap [ rml:reference "end" ; rr:datatype xsd:integer ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:matchMethod ; rr:objectMap [ rml:reference "method" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:hasLinkSet ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/linkset/{mention_id}" ] ] .
+
+# Lecture 9: concept + role + attribute mapping. Named graph: mentions.
+map:LinkSet a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "mentions.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/mentions> ; rr:template "http://digistructmed.org/digilearn/resource/linkset/{mention_id}" ; rr:class dl:ConceptLinkSet ] ;
+    rr:predicateObjectMap [ rr:predicate dl:terminology ; rr:objectMap [ rr:constant "umls" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:linkStatus ; rr:objectMap [ rml:reference "status" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:effectiveConcept ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ] ;
+    rr:predicateObjectMap [ rr:predicate dl:decisionRecord ; rr:objectMap [ rml:reference "record" ; rr:datatype rdf:JSON ] ] .
+
+# mention_candidates.csv: mention_id, cui
+# Lecture 9: role mapping. Named graph: mentions.
+map:Candidate a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "mention_candidates.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/mentions> ; rr:template "http://digistructmed.org/digilearn/resource/linkset/{mention_id}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:candidateConcept ;
+                            rr:objectMap [ rr:template "http://digistructmed.org/digilearn/resource/concept/{cui}" ] ] .
+
+
+#################################################################
+#    7  Abbreviations: the full form of an abbreviation a phrase uses (EER page A)
+#################################################################
+
+# From abbreviations.rml.ttl (v2):
+# RML mapping v2 (2026-11-16), layer "abbreviations": named graph <http://digistructmed.org/digilearn/graph/abbreviations>.
+# The full form of each abbreviation the model marked (ADHF: acute decompensated heart failure), taken from the guidelines'
+# own definitions.
+
+# phrase_full_forms.csv: entity_id, full_form (a phrase the model marked that is an abbreviation)
+# Lecture 9: attribute mapping. Named graph: abbreviations.
+map:PhraseFullForm a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "phrase_full_forms.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/abbreviations> ; rr:template "http://digistructmed.org/digilearn/resource/entity/{entity_id}" ] ;
+    rr:predicateObjectMap [ rr:predicate dl:fullForm ; rr:objectMap [ rml:reference "full_form" ] ] .
+
+
+#################################################################
+#    8  Labels: a readable name for every node
+#################################################################
+
+# From labels.rml.ttl (v2):
+# RML mapping v2 (2026-11-17), layer "labels": named graph <http://digistructmed.org/digilearn/graph/labels>.
+# A readable rdfs:label for every node that had only a code (statements, guidelines, pages, claims, readings, marked phrases,
+# mentions, link sets, doses, page-concept counts, the model run), so a picture or a query result shows words. Made by
+# build_kg_v2.labels_of from the other tables; nothing in it is new knowledge, and dropping this graph loses no fact.
+
+# labels.csv: path (as in the node's IRI: fact, treats, relation, entity ...), id, label
+# Lecture 9: attribute mapping. Named graph: labels.
+map:Label a rr:TriplesMap ;
+    rml:logicalSource [ rml:source "labels.csv" ; rml:referenceFormulation ql:CSV ] ;
+    rr:subjectMap [ rr:graph <http://digistructmed.org/digilearn/graph/labels> ; rr:template "http://digistructmed.org/digilearn/resource/{path}/{id}" ] ;
+    rr:predicateObjectMap [ rr:predicate rdfs:label ; rr:objectMap [ rml:reference "label" ] ] .

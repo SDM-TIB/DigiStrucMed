@@ -71,7 +71,7 @@ def headless_browser(lemo=LEMO, environ=os.environ, home=None):
         return None
     home = Path(home or Path.home())
     # lemo-opuscar/browsers first: a copy outside AppData, because some terminals get a private view of AppData and
-    # cannot see the browser installed there (21 Nov 2026: Test-Path False in Diya's terminal, True in Claude's shell)
+    # cannot see the browser installed there
     roots = [Path(lemo) / 'browsers', environ.get('PLAYWRIGHT_BROWSERS_PATH'),
              environ.get('LOCALAPPDATA') and Path(environ['LOCALAPPDATA']) / 'ms-playwright',
              home / 'AppData' / 'Local' / 'ms-playwright', home / '.cache' / 'ms-playwright', home / 'Library' / 'Caches' / 'ms-playwright']
@@ -115,6 +115,8 @@ def readable_source(source):
     definition = re.match(r'UMLS definition of "(.+)"', text)
     if definition:
         return f'Definition of "{definition.group(1)}": UMLS (U.S. National Library of Medicine)'
+    if text.startswith('MedlinePlus definition of '):   # the credit line medlineplus.gov asks for
+        return 'Source: MedlinePlus, National Library of Medicine'
     title, _, page = text.partition('; p. ')
     name = SOURCE_NAMES.get(title.strip())
     shown = name or (title[:1].upper() + title[1:])
@@ -133,7 +135,7 @@ def source_review(record, today=None):
         warning = ('STRONG WARNING: older than 5 years, check that it is still current' if age is not None and age > WARN_YEARS
                    else 'check for a newer version (older than 3 years)' if age is not None and age > REVIEW_YEARS else '')
         out.append({'scene': source.get('scene'), 'source': text, 'year': year, 'age_years': age, 'warning': warning,
-                    'readable_name_missing': not text.startswith('UMLS') and title not in SOURCE_NAMES})
+                    'readable_name_missing': not text.startswith(('UMLS', 'MedlinePlus')) and title not in SOURCE_NAMES})
     return out
 
 
@@ -256,7 +258,10 @@ def main():
     report = {'question': record['question'], 'record': str(Path(args.record).resolve()), 'started': stamp,
               'label_on_screen': LABEL, 'spoken_label': SPOKEN_LABEL, 'voices': VOICES, 'speed': SPEED,
               'whisper_model': WHISPER, 'storyboard': 'from ' + args.storyboard if args.storyboard else 'made by code (no AI)',
-              'checks': checks, 'sources': source_review(record), 'tools': log}
+              'checks': checks, 'sources': source_review(record), 'tools': log,
+              # for the reviewer: every line the checks changed or removed, with the plain reason (graph_script.why_failed)
+              'line_changes': [{'line': x.get('narration'), 'status': x.get('status'), 'changes': x['changes']}
+                               for x in record.get('lines', []) if x.get('changes')]}
 
     def stop(status, why):
         report.update(status=status, why=why)

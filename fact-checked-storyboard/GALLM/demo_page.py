@@ -24,13 +24,16 @@ if str(ROOT) not in sys.path:
 
 from GALLM import director as dr, make_video as mv, timeline as tl  # noqa: E402
 
-PORT = 8770
+PORT = int(os.environ.get('DEMO_PORT', 8770))
+# 127.0.0.1: this computer only. In Docker DEMO_HOST is 0.0.0.0, so the port mapped by docker-compose.yml can reach it.
+HOST = os.environ.get('DEMO_HOST', '127.0.0.1')
 PAGE = Path(__file__).with_name('demo_page.html')
+FONT = Path(__file__).with_name('fonts') / 'Fredoka.ttf'   # the page's font, served from here (no outside font server)
 VIDEOS = ROOT / 'GALLM' / 'runs' / 'videos'
 SHOWN = ('id', 'speaker', 'text', 'shot', 'doctor', 'patient', 'prop')
-EXAMPLES = ['When can I drive again after getting an ICD?',
-            'Why should I take an SGLT2 inhibitor for my heart failure?',
-            'What should I know about quitting smoking with heart disease?']
+EXAMPLES = [{'label': 'Driving after an ICD', 'question': 'When can I drive again after getting an ICD?'},
+            {'label': 'SGLT2 inhibitors', 'question': 'Why should I take an SGLT2 inhibitor for my heart failure?'},
+            {'label': 'Quitting smoking', 'question': 'What should I know about quitting smoking with heart disease?'}]
 
 
 def video_plan(record):
@@ -81,12 +84,20 @@ def byte_range(header, size):
     return 'bad' if start > end or start >= size else (start, end)
 
 
+def picked(confirmed):
+    """The concepts the patient picked when asked "Did you mean ...?": a list of concept codes ([] = none of these), or None
+    for a new question. Anything else is treated as a new question."""
+    if not isinstance(confirmed, list):
+        return None
+    return [c for c in confirmed if isinstance(c, str) and re.fullmatch(r'[A-Za-z0-9_-]{1,20}', c)][:10]
+
+
 class Jobs:
     def __init__(self, pipeline):
         self.pipeline, self.jobs, self.busy = pipeline, {}, threading.Lock()
         self.records = {}   # record name -> saved record file; only these can be made into a video
 
-    def start(self, question):
+    def start(self, question, confirmed=None):
         if not self.busy.acquire(blocking=False):
             return None
         job = {'id': uuid.uuid4().hex[:8], 'question': question, 'events': [], 'done': False, 'started': time.time()}
@@ -94,7 +105,9 @@ class Jobs:
 
         def work():
             try:
-                record = self.pipeline.ask(question, lambda event: job['events'].append(event))
+                record = self.pipeline.ask(question, lambda event: job['events'].append(event), confirmed)
+                if record.get('status') in ('ask_back', 'emergency'):   # "Did you mean ...?" or the 112 banner: no script
+                    return
                 from GALLM.graph_script import RUNS, save
                 name = f'page-{time.strftime("%Y%m%d-%H%M%S")}'
                 path = ROOT / RUNS / f'{name}.json'
@@ -211,6 +224,8 @@ def handler_for(jobs, videos):
                 return self.send(200, EXAMPLES)
             if self.path == '/kit.js':   # the drawn doctor, patient and room, the same kit the videos use
                 return self.send(200, (mv.KIT / 'kit.js').read_bytes(), 'application/javascript')
+            if self.path == '/fonts/Fredoka.ttf':
+                return self.send(200, FONT.read_bytes(), 'font/ttf')
             if self.path.startswith('/job/'):
                 return self.poll(jobs.jobs, self.path[5:])
             if self.path.startswith('/video-job/'):
@@ -238,7 +253,7 @@ def handler_for(jobs, videos):
             question = ' '.join(str(body.get('question', '')).split())[:300]
             if not question:
                 return self.send(400, {'error': 'Type a question first.'})
-            job = jobs.start(question)
+            job = jobs.start(question, picked(body.get('confirmed')))
             if job is None:
                 return self.send(409, {'error': 'Another question is still running. Wait for it to finish.'})
             self.send(200, {'id': job['id']})
@@ -253,7 +268,7 @@ def main():
     from GALLM.graph_script import Pipeline
     print('Loading the graph names and the meaning look-up ...', flush=True)
     jobs = Jobs(Pipeline())
-    server = ThreadingHTTPServer(('127.0.0.1', PORT), handler_for(jobs, Videos(jobs.records)))
+    server = ThreadingHTTPServer((HOST, PORT), handler_for(jobs, Videos(jobs.records)))
     print(f'Ready: http://127.0.0.1:{PORT}', flush=True)
     server.serve_forever()
 
