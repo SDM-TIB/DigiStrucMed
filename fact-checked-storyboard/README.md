@@ -37,13 +37,14 @@ its font (Fredoka, SIL Open Font License) is in `GALLM/fonts/`.
 | You need | Why |
 |---|---|
 | Docker Desktop (or Docker Engine with Compose 2.24+) | runs the containers |
-| About 20 GB of free disk and 8 GB of memory for Docker | images about 9 GB; the graph and the videos |
+| About 11 GB of free disk | measured: app image 7.5 GB (most of it the video tools: speech models, headless browser), GraphDB image 0.7 GB, the loaded graph about 0.5 GB, the data package 1.2 GB; each video about 4 MB |
 | The private data package (from the project team) | the knowledge graph and the files built from UMLS |
 | A UMLS licence (uts.nlm.nih.gov, free) | the data package contains UMLS content |
 | Your own Groq API key (console.groq.com, free) | the writer and the judge models |
 | Your own GraphDB licence file (the free licence from Ontotext) | GraphDB answers no query without one |
 
-No GPU is needed.
+No GPU is needed. Memory: GraphDB is given at most 4 GB (setting `GRAPHDB_MEMORY`); the whole system was tested on a
+laptop with 16 GB.
 
 ### Steps
 
