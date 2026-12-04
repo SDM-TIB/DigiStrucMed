@@ -1,6 +1,6 @@
 """Make the patient video from a checked run, with no model and no agent.
 
-    python GALLM/make_video.py GALLM/runs/part2/icd-driving-v5.json [--storyboard board.json]   (with Lemo-Opuscar's python)
+    python question_to_video/make_video.py question_to_video/runs/part2/icd-driving-v5.json [--storyboard board.json]   (with Lemo-Opuscar's python)
 
 Input is a saved Part 2 record: its scenes hold only the narration that passed the checks, and its sources table says
 where each medical line comes from. Everything below is fixed code, so the same record always gives the same film:
@@ -33,10 +33,10 @@ import sys
 from pathlib import Path
 
 try:
-    from GALLM import director as dr, timeline as tl
-except ImportError:  # run as a script: python GALLM/make_video.py
+    from question_to_video import director as dr, timeline as tl
+except ImportError:  # run as a script: python question_to_video/make_video.py
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from GALLM import director as dr, timeline as tl
+    from question_to_video import director as dr, timeline as tl
 
 HERE = Path(__file__).resolve().parent
 LEMO = Path(os.environ.get('LEMO_OPUSCAR_HOME', Path.home() / 'lemo-opuscar'))
@@ -235,7 +235,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('record', help='a saved Part 2 record (JSON)')
     parser.add_argument('--storyboard', help="the director's storyboard for this record (JSON: {'scenes': [...]})")
-    parser.add_argument('--out', help='film folder (default GALLM/runs/videos/<record name>)')
+    parser.add_argument('--out', help='film folder (default question_to_video/runs/videos/<record name>)')
     parser.add_argument('--size', default='1920x1080')
     args = parser.parse_args()
 

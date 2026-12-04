@@ -1,8 +1,8 @@
 __pycache__/
 *.pyc
 .env
-GALLM/data/
-GALLM/runs/
+question_to_video/data/
+question_to_video/runs/
 
 # the private data package and keys (docker/)
 docker/private-data/

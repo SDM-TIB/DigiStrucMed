@@ -1,128 +1,112 @@
-# Fact-checked storyboard: from a heart question to a checked video
+# Fact-checked storyboard
 
-A patient types a question about their heart. The system finds the medical concepts in it, looks them up in a
-knowledge graph built from clinical guidelines, keeps the 10 most relevant guideline sentences, writes a short spoken
-script from them, checks every line against its own guideline sentence, and turns the checked script into a short
-animated doctor–patient video. Every medical line in the video traces back to a guideline sentence and its page.
+From a patient's heart question to a short, checked video. The system finds the medical concepts in the question, looks
+them up in a knowledge graph built from clinical guidelines, keeps the ten most relevant guideline sentences, writes a
+short spoken script from them, checks every line against its own sentence, and turns the checked script into an
+animated doctor–patient video. Every medical line in the video can be traced to a guideline sentence and its page.
 
 ## How it works
 
-| Step | What happens | Code |
-|---|---|---|
-| 1. Concepts | The question's words are matched to the graph's concept names; a near match is shown as "Did you mean …?" first | `GALLM/graph_facts.py` |
-| 2. Facts | Fixed SPARQL queries find the claims and recommendations that name the concepts; fixed rules keep the 10 best sentences | `GALLM/graph_facts.py` |
-| 3. Script | A writer model (gpt-oss-20b) writes one plain line per fact; short forms are spelled out from the graph; code checks (no new numbers, cautions kept) and a judge model (gpt-oss-120b) check each line against its sentence; a failing line is rewritten once or removed | `GALLM/graph_script.py`, `GALLM/new_judge.py` |
-| 4. Scenes | Code picks the camera, the doctor's and the patient's actions and one object for each line, from fixed lists | `GALLM/director.py`, `GALLM/timeline.py` |
-| 5. Video | A computer voice reads each line; a speech model listens back and stops the video if any word differs; the scene is drawn frame by frame | `GALLM/make_video.py`, `GALLM/speech_check.py`, `GALLM/video_kit/` |
+1. **Concepts.** The words of the question are matched to the concept names in the graph. A near match is offered as
+   "Did you mean …?" before it is used. (`question_to_video/graph_facts.py`)
+2. **Facts.** Fixed SPARQL queries find the claims and recommendations that name these concepts; fixed rules keep the
+   ten best sentences. (`graph_facts.py`)
+3. **Script.** A writer model (gpt-oss-20b) writes one plain line per fact. Code checks each line (no new numbers,
+   cautions kept, abbreviations spelled out from the graph), and a judge model (gpt-oss-120b) checks it against its
+   sentence. A failing line is rewritten once or removed. (`graph_script.py`, `new_judge.py`)
+4. **Scenes.** Code chooses the camera, the actions and one object for each line from fixed lists. (`director.py`,
+   `timeline.py`)
+5. **Video.** A computer voice reads each line, a speech model listens back and stops the video if any word differs, and
+   the scene is drawn frame by frame. (`make_video.py`, `speech_check.py`, `video_kit/`)
 
-The demo page (`GALLM/demo_page.py`, `GALLM/demo_page.html`) shows all five steps for one question.
+The demo page (`demo_page.py`, `demo_page.html`) shows these steps for one question. The writer and the judge run on
+Groq; everything else runs locally: the knowledge graph in GraphDB, and the video step with the
+[Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) toolkit (Kokoro voice, Whisper speech check, headless browser).
 
-What runs where: the knowledge graph is in GraphDB, the writer and the judge run on Groq, and everything else runs
-on your own computer (the video step uses the toolkit [Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar): the
-Kokoro voice, the Whisper speech check and a headless browser). The demo page itself loads nothing from outside: even
-its font (Fredoka, SIL Open Font License) is in `GALLM/fonts/`.
+## Contents
 
-## Folders
-
-| Folder | What is in it |
+| Folder | Contents |
 |---|---|
-| `GALLM/` | the pipeline and the demo page |
+| `question_to_video/` | the pipeline and the demo page |
 | `knowledge-graph/` | the graph's design: EER, ontology, RML mapping, SHACL shapes |
-| `docker/` | everything to run the system in containers |
+| `docker/` | the files to run the system in containers |
 
-## Run it with Docker
+## Requirements
 
-### What you need
+- Docker Desktop, or Docker Engine with Compose 2.24 or newer.
+- About 11 GB of free disk: app image 7.5 GB, GraphDB image 0.7 GB, loaded graph about 0.5 GB, data package 1.2 GB.
+  No GPU is needed.
+- The data package (the knowledge graph and the files built from UMLS), from the project team.
+- A UMLS licence (free, uts.nlm.nih.gov), because the data package contains UMLS content.
+- A Groq API key (free, console.groq.com) for the writer and the judge.
+- A GraphDB licence file (free, from Ontotext). GraphDB answers no query without one.
 
-| You need | Why |
-|---|---|
-| Docker Desktop (or Docker Engine with Compose 2.24+) | runs the containers |
-| About 11 GB of free disk | measured: app image 7.5 GB (most of it the video tools: speech models, headless browser), GraphDB image 0.7 GB, the loaded graph about 0.5 GB, the data package 1.2 GB; each video about 4 MB |
-| The private data package (from the project team) | the knowledge graph and the files built from UMLS |
-| A UMLS licence (uts.nlm.nih.gov, free) | the data package contains UMLS content |
-| Your own Groq API key (console.groq.com, free) | the writer and the judge models |
-| Your own GraphDB licence file (the free licence from Ontotext) | GraphDB answers no query without one |
+## Running
 
-No GPU is needed. Memory: GraphDB is given at most 4 GB (setting `GRAPHDB_MEMORY`); the whole system was tested on a
-laptop with 16 GB.
+Run these from this folder.
 
-### Steps
-
-1. **Put the data package** in `docker/private-data/`. It holds `graph/` (the knowledge graph), `gallm-data/` (concept
-   names and everyday names), `graph-tables/` (the tables the graph is built from) and `runs/` (saved model answers).
-   Check it: `cd docker/private-data && sha256sum -c SHA256SUMS`
-2. **Add your keys:** copy `docker/env.example` to `docker/.env` and fill in `GROQ_API_KEY` and `GRAPHDB_LICENSE`.
-3. **Start** (from this folder):
+1. Unpack the data package into `docker/`:
+   ```
+   tar -xzf question-to-video-data.tar.gz -C docker
+   ```
+   This gives `docker/private-data/` with `graph/`, `pipeline-data/`, `graph-tables/` and `runs/`. To check that it
+   arrived complete: `cd docker/private-data && sha256sum -c SHA256SUMS`
+2. Copy `docker/env.example` to `docker/.env` and fill in `GROQ_API_KEY` and `GRAPHDB_LICENSE`.
+3. Start:
    ```
    docker compose -f docker/docker-compose.yml up --build -d
    ```
-   The first start builds the image (about 10–15 minutes) and loads the graph into GraphDB (about 1 minute).
-   Later starts take seconds.
-4. **Open** http://localhost:8770 for the demo page, and http://localhost:7200 for GraphDB (repository `dec1_guideline`).
-5. **Check that it reproduces:**
-   ```
-   docker compose -f docker/docker-compose.yml exec app python docker/check_reproduce.py
-   ```
-   For the three example questions it compares the 10 facts, in order, with the expected ones
-   (`docker/expected_facts.json`) and prints SAME or DIFFERENT.
+   The first start builds the image (about 10 minutes) and loads the graph into GraphDB (about 1 minute).
+4. Open http://localhost:8770 for the demo page, and http://localhost:7200 for GraphDB (repository `dec1_guideline`).
 
-The three example questions on the page cost no tokens (their answers are in the data package). A new question costs
-about 11,000–36,000 Groq tokens; "Make the video" costs nothing and takes one to two minutes.
+The three example questions on the page use saved model answers and cost no tokens. A new question uses about
+11,000–36,000 Groq tokens. Making a video takes one to two minutes and uses no Groq tokens.
 
-| To | Run (from this folder) |
-|---|---|
-| stop | `docker compose -f docker/docker-compose.yml stop` |
-| start again | `docker compose -f docker/docker-compose.yml up -d` |
-| remove everything, including the loaded graph | `docker compose -f docker/docker-compose.yml down -v` |
+To stop: `docker compose -f docker/docker-compose.yml stop`. To remove everything, including the loaded graph:
+`docker compose -f docker/docker-compose.yml down -v`.
+
+## Checking that it reproduces
+
+```
+docker compose -f docker/docker-compose.yml exec app python docker/check_reproduce.py
+```
+
+For the three example questions this compares the ten facts, in order, with `docker/expected_facts.json` and prints
+SAME or DIFFERENT for each.
 
 ## The knowledge graph
 
-**Design.** The EER (`knowledge-graph/eer/EER.drawio`, pictures `EER-page-A/B/C.png`) is turned into the ontology
-(`ontology/digilearn.ttl`). A guideline sentence is a Statement (a Recommendation when it has a class and a level),
-with its page and guideline. A Claim is one thing a sentence says ("SGLT2 inhibitor treats reduced ejection
-fraction"); Treatment, Prevention and SideEffect claims are kinds of ConditionClaim. Each kind of link to a sentence
-has its own name (`claimInStatement`, `readingInStatement`, …). The SHACL shapes (`shapes/guideline-kg-shapes.ttl`)
-check the built graph against this design.
+**Design.** The EER (`knowledge-graph/eer/EER.drawio`, pages A–C as PNG) is implemented as the ontology
+(`ontology/digilearn.ttl`). A guideline sentence is a Statement (a Recommendation when it has a class and a level of
+evidence), linked to its page and guideline. A Claim is one thing a sentence says, such as "SGLT2 inhibitor treats
+reduced ejection fraction"; TreatmentClaim, PreventionClaim and SideEffectClaim are kinds of ConditionClaim. The SHACL
+shapes (`shapes/guideline-kg-shapes.ttl`) check the graph against this design.
 
-**How the graph is made.**
+**How it was built.**
 
-1. **Guideline pages → sentences.** The guidelines' page transcriptions are cut into sentences and table rows, each
-   with its guideline, page and, for a recommendation, its class and level of evidence.
-2. **Sentences → readings.** A model (gpt-oss-20b) reads each sentence and marks what it recommends, for whom, and
-   the claims it makes (treats, prevents, side effect, interaction, outcome).
-3. **Words → concepts.** The marked words are linked to UMLS 2026AB concepts, with the guidelines' own abbreviations;
-   SNOMED CT relations between the concepts come from the UMLS API.
-4. **Tables → graph.** The results are written as tables (`graph-tables/` in the data package). The RML mapping
-   (`mapping/guideline-kg.rml.ttl`) is run once by SDM-RDFizer and gives one N-Quads file, each statement in the named
-   graph of its layer (statements, concepts, pages, mentions, readings, claims, abbreviations, labels, ontology).
-5. **Checks.** Counts per class, every sentence read back word for word, and the SHACL shapes over the whole graph.
-6. **GraphDB.** The file is loaded into repository `dec1_guideline` with the settings in
-   `docker/graphdb/dec1_guideline-config.ttl` (ruleset `rdfsplus-optimized`: the queries need its inferences, for
-   example that a TreatmentClaim is also a ConditionClaim). In Docker this is done by `docker/load-graph.sh`.
+1. The guidelines' page transcriptions were split into sentences and table rows, each with its guideline, its page and,
+   where given, its class and level of evidence.
+2. A model (gpt-oss-20b) read each sentence and marked what it recommends, for whom, and which claims it makes.
+3. The marked words were linked to UMLS 2026AB concepts.
 
-Steps 1–3 need the guideline transcriptions, a model run and a local UMLS copy; their results are the tables in
-`graph-tables/` of the data package, which the mapping turns into the graph.
+   The results of these three steps are tables (`graph-tables/` in the data package): one row per sentence, per
+   claim, per concept, and so on.
+4. The RML mapping (`mapping/guideline-kg.rml.ttl`) is the rule for turning each table row into nodes and links of the
+   graph. SDM-RDFizer applied it and wrote the graph as one N-Quads file.
+5. The graph was checked (counts per class, every sentence read back word for word, the SHACL shapes) and loaded into
+   GraphDB with the settings in `docker/graphdb/dec1_guideline-config.ttl`. Its ruleset, `rdfsplus-optimized`, is
+   needed: the queries rely on its inferences, for example that every TreatmentClaim is also a ConditionClaim.
 
-## Sharing
+## Updates
 
-- **The code** is shared through this Git branch. Nobody needs a container from you: Docker builds the same container
-  on their computer from these files.
-- **The data package** is shared separately (for example a university cloud folder), only with people who hold a UMLS
-  licence. It contains UMLS content and guideline sentences word for word, so it never goes into Git or a public place.
-- **Keys and licences** are personal: everyone uses their own Groq key and GraphDB licence in their own `docker/.env`.
+Pull the branch and run `up --build -d` again. When a new data package is announced, replace `docker/private-data/`
+with it and reload the graph: `down -v`, then `up -d`.
 
-## When the system changes
+## Limitations
 
-| What changed | Who does what |
-|---|---|
-| The code | Commit and push to this branch. Others run `git pull`, then `docker compose -f docker/docker-compose.yml up --build -d`. |
-| Which facts are chosen (ranking, queries) | Run `check_reproduce.py`; if the change is intended, update `docker/expected_facts.json` in the same commit. |
-| The knowledge graph | Make a new data package (`sh docker/make-data-package.sh`, see the script for its arguments), share it, and update `docker/expected_facts.json`. Others replace their package and run `docker compose -f docker/docker-compose.yml down -v`, then `up -d`, so the new graph is loaded. |
-| Several people at once | Each works on their own branch and opens a pull request into this one. |
-
-## Known limits
-
-- No clinical expert has checked the scripts. The judge is a model: its "supported" is a check, not a proof.
-- The choice of the 10 facts has no expert-made ground truth yet.
-- The graph still holds some table fragments stored as sentences, some wrong concept links and near-duplicate sentences.
-- The models run on Groq: a saved answer is reused exactly, but a new question gets whatever the model answers that day.
+- No clinical expert has reviewed the scripts. The judge is a model, so its approval is a check, not a proof.
+- The choice of the ten facts has no expert-made reference yet.
+- The graph still contains some table fragments stored as sentences, some wrong concept links and some near-duplicate
+  sentences.
+- The models run on Groq. Saved answers are reused exactly, but a new question can get different answers on different
+  days.

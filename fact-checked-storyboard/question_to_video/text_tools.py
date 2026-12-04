@@ -1,4 +1,4 @@
-"""Small helpers the new pipeline needs, copied on 2026-11-18 from the earlier GALLM modules (fact_check.py, link_concepts.py,
+"""Small helpers the new pipeline needs, copied on 2026-11-18 from earlier modules (fact_check.py, link_concepts.py,
 evidence_store.py) so the pipeline stands alone: reading a model's JSON answer, numbering facts, normalising words (American
 spelling, singular), the generic-word lists, and the local MiniLM encoder for the meaning look-up."""
 import json

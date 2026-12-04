@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from GALLM import graph_facts as gf  # noqa: E402
+from question_to_video import graph_facts as gf  # noqa: E402
 
 expected = json.loads(Path(__file__).with_name('expected_facts.json').read_text(encoding='utf-8'))
 names = gf.load_names()

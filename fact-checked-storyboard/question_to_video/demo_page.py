@@ -2,7 +2,7 @@
 its check, what the video shows line by line, and make the video itself.
 Runs on this laptop only (127.0.0.1), because the graph is in the local GraphDB. Writer and judge are on Groq's free plan.
 
-    .venv\\Scripts\\python.exe GALLM\\demo_page.py        then open http://127.0.0.1:8770
+    .venv\\Scripts\\python.exe question_to_video\\demo_page.py        then open http://127.0.0.1:8770
 
 One question runs at a time (Groq's per-minute limit). A question asked before is answered from the saved model calls.
 The storyboard is made by code (director.code_storyboard), so it costs no tokens. "Make the video" runs make_video.py
@@ -22,14 +22,14 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from GALLM import director as dr, make_video as mv, timeline as tl  # noqa: E402
+from question_to_video import director as dr, make_video as mv, timeline as tl  # noqa: E402
 
 PORT = int(os.environ.get('DEMO_PORT', 8770))
 # 127.0.0.1: this computer only. In Docker DEMO_HOST is 0.0.0.0, so the port mapped by docker-compose.yml can reach it.
 HOST = os.environ.get('DEMO_HOST', '127.0.0.1')
 PAGE = Path(__file__).with_name('demo_page.html')
 FONT = Path(__file__).with_name('fonts') / 'Fredoka.ttf'   # the page's font, served from here (no outside font server)
-VIDEOS = ROOT / 'GALLM' / 'runs' / 'videos'
+VIDEOS = ROOT / 'question_to_video' / 'runs' / 'videos'
 SHOWN = ('id', 'speaker', 'text', 'shot', 'doctor', 'patient', 'prop')
 EXAMPLES = [{'label': 'Driving after an ICD', 'question': 'When can I drive again after getting an ICD?'},
             {'label': 'SGLT2 inhibitors', 'question': 'Why should I take an SGLT2 inhibitor for my heart failure?'},
@@ -108,7 +108,7 @@ class Jobs:
                 record = self.pipeline.ask(question, lambda event: job['events'].append(event), confirmed)
                 if record.get('status') in ('ask_back', 'emergency'):   # "Did you mean ...?" or the 112 banner: no script
                     return
-                from GALLM.graph_script import RUNS, save
+                from question_to_video.graph_script import RUNS, save
                 name = f'page-{time.strftime("%Y%m%d-%H%M%S")}'
                 path = ROOT / RUNS / f'{name}.json'
                 save(record, path)
@@ -264,8 +264,8 @@ def handler_for(jobs, videos):
 
 
 def main():
-    os.chdir(ROOT)  # the pipeline reads GALLM/data and GAAPO/.env from the thesis root
-    from GALLM.graph_script import Pipeline
+    os.chdir(ROOT)  # the pipeline reads question_to_video/data from here
+    from question_to_video.graph_script import Pipeline
     print('Loading the graph names and the meaning look-up ...', flush=True)
     jobs = Jobs(Pipeline())
     server = ThreadingHTTPServer((HOST, PORT), handler_for(jobs, Videos(jobs.records)))

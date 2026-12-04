@@ -23,7 +23,7 @@ import hashlib
 import json
 import re
 
-from GALLM.text_tools import json_object
+from question_to_video.text_tools import json_object
 
 PROPS = ['none', 'heart model', 'calendar', 'clock', 'car keys', 'ICD device model', 'pill box', 'glass of water',
          'walking shoes', 'blood pressure cuff', 'bathroom scale', 'phone', 'blank notepad', 'tablet showing a heartbeat line',

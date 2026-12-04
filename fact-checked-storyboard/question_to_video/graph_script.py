@@ -683,8 +683,8 @@ def save(record, path):
 
 # ---- both parts from one question ----------------------------------------------------------------------------------------------
 
-CACHE = 'GALLM/runs/part2-model-calls'
-RUNS = 'GALLM/runs/part2'
+CACHE = 'question_to_video/runs/part2-model-calls'
+RUNS = 'question_to_video/runs/part2'
 
 
 class Pipeline:

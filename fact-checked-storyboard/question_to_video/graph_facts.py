@@ -20,9 +20,9 @@ knowledge graph in GraphDB (repository guideline; Guideline_KG until 23 Nov). No
 
 Papers behind each step: reports/Pipeline step references.md (in the user's reports folder).
 
-Run: python -m GALLM.graph_facts                     (all ruler topics)
-     python -m GALLM.graph_facts --only ruler-016    (some)
-     python -m GALLM.graph_facts --name x --request "Explain SGLT2 inhibitors"
+Run: python -m question_to_video.graph_facts                     (all ruler topics)
+     python -m question_to_video.graph_facts --only ruler-016    (some)
+     python -m question_to_video.graph_facts --name x --request "Explain SGLT2 inhibitors"
 """
 import argparse
 import http.client
@@ -34,10 +34,8 @@ import urllib.parse
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from GALLM.text_tools import COMMON, GENERIC, singular, words
+from question_to_video.text_tools import COMMON, GENERIC, singular, words
 
-# 23 Nov 2026: GraphDB's stored copy of Guideline_KG broke ("Bad IRI string"); the same 17 Nov file was re-imported as
-# repository "guideline" (4,661,823 explicit triples, same settings). The broken copy is in gallm-archive-2026-11-21.
 # The graph of 1 Dec 2026 (knowledge_graph_2026-12-01.nq). GRAPHDB_ENDPOINT changes the address (in Docker the pipeline
 # reaches GraphDB as http://graphdb:7200); GRAPHDB_WORKBENCH is where the viewer's browser reaches GraphDB, for the page's
 # links to nodes (unset: the same place as the endpoint).
@@ -46,14 +44,14 @@ WORKBENCH = os.environ.get('GRAPHDB_WORKBENCH')
 DL = 'http://digistructmed.org/digilearn/terms/'
 CONCEPT = 'http://digistructmed.org/digilearn/resource/concept/'
 PREFIX = f'PREFIX dl: <{DL}>\nPREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\n'
-NAMES_FILE = Path('GALLM/data/graph_names.json')
-VECTORS_FILE = Path('GALLM/data/graph_names_vectors.npy')
+NAMES_FILE = Path('question_to_video/data/graph_names.json')
+VECTORS_FILE = Path('question_to_video/data/graph_names_vectors.npy')
 # Lay names: the UMLS Consumer Health Vocabulary (CHV2011_02 in UMLS 2026AB) strings of the graph's own concepts. Built
 # from the local UMLS copy; UMLS content may not be shared (licence section 3), so this file stays on this laptop, never git.
-LAY_FILE = Path('GALLM/data/lay_names_chv.json')
+LAY_FILE = Path('question_to_video/data/lay_names_chv.json')
 MRCONSO = Path(__file__).resolve().parents[2] / 'umls-2026AB' / '2026AB' / 'META' / 'MRCONSO.RRF'
-RULER = Path('GALLM/data/ruler_draft.json')
-OUT = Path('GALLM/runs/graph-facts-2026-11-18')
+RULER = Path('question_to_video/data/ruler_draft.json')
+OUT = Path('question_to_video/runs/graph-facts-2026-11-18')
 
 MOST_FACTS = 10
 MAX_WORDS = 8
@@ -525,7 +523,7 @@ class MeaningLookup:
         self.keys = sorted(names)
         self.names = names
         if encoder is None:
-            from GALLM.text_tools import Encoder
+            from question_to_video.text_tools import Encoder
             encoder = Encoder()
         self.encoder = encoder
         if vectors is None:

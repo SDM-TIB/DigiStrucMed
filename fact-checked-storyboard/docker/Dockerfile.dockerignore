@@ -1,14 +1,14 @@
 # What the image may contain: only the code that runs. Everything else stays out.
 **
-!GALLM/**
+!question_to_video/**
 !docker/requirements.txt
 !docker/requirements-lemo.txt
 !docker/check_reproduce.py
 !docker/expected_facts.json
 
 # never in the image: private data, outputs, keys, caches
-GALLM/data
-GALLM/runs
-GALLM/**/__pycache__
-GALLM/**/*.pyc
+question_to_video/data
+question_to_video/runs
+question_to_video/**/__pycache__
+question_to_video/**/*.pyc
 **/.env

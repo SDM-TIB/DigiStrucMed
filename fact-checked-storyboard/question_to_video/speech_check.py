@@ -1,6 +1,6 @@
 """Speech check: does each recorded line say exactly its script words? Run with Lemo-Opuscar's python (it has faster-whisper).
 
-    python GALLM/speech_check.py lines.json voices_dir result.json [--model small.en]
+    python question_to_video/speech_check.py lines.json voices_dir result.json [--model small.en]
 
 lines.json is the list given to the voice tool: [{"id": ..., "text": ...}, ...], with voices_dir/<id>.wav for each line.
 Every line, and the check as a whole, gets one of three results:

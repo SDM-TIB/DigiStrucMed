@@ -49,7 +49,7 @@ ENV HF_HUB_OFFLINE=1
 
 # the code (Dockerfile.dockerignore keeps out data, runs, keys and local settings)
 WORKDIR /app
-COPY GALLM/ /app/GALLM/
+COPY question_to_video/ /app/question_to_video/
 COPY docker/check_reproduce.py docker/expected_facts.json /app/docker/
 
 # inside Docker: GraphDB is the "graphdb" container, and the page listens on every address of this container
@@ -57,4 +57,4 @@ ENV GRAPHDB_ENDPOINT=http://graphdb:7200/repositories/dec1_guideline \
     GRAPHDB_WORKBENCH=http://localhost:7200 \
     DEMO_HOST=0.0.0.0 DEMO_PORT=8770
 EXPOSE 8770
-CMD ["python", "GALLM/demo_page.py"]
+CMD ["python", "question_to_video/demo_page.py"]

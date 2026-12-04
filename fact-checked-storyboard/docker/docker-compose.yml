@@ -2,7 +2,7 @@
 #     docker compose -f docker/docker-compose.yml up --build -d
 # Three parts: graph-load fills GraphDB once, graphdb serves the graph, app runs the pipeline and the demo page.
 # Settings come from docker/.env (copy env.example): your Groq key and GraphDB licence are required.
-name: gallm
+name: question-to-video
 
 services:
   graph-load:
@@ -42,7 +42,7 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile
-    image: gallm-app:2026-12-03
+    image: question-to-video-app
     depends_on:
       graphdb:
         condition: service_healthy
@@ -55,8 +55,8 @@ services:
     ports:
       - "127.0.0.1:${DEMO_PORT:-8770}:8770"
     volumes:
-      - ${DATA_DIR:-./private-data}/gallm-data:/app/GALLM/data:ro
-      - ${DATA_DIR:-./private-data}/runs:/app/GALLM/runs
+      - ${DATA_DIR:-./private-data}/pipeline-data:/app/question_to_video/data:ro
+      - ${DATA_DIR:-./private-data}/runs:/app/question_to_video/runs
 
 volumes:
   graphdb-home:
