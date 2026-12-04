@@ -1,5 +1,5 @@
-# SHACL shapes of the DigiLearn guideline graph (2026-11-17), the integrity constraints the course "Scientific Data
-# Management & Knowledge Graphs" (Lectures 10-11) asks for: how many values each property may have, of which class or
+# SHACL shapes of the DigiLearn guideline graph (2026-11-17), its integrity constraints: how many values each property
+# may have, of which class or
 # data type, and which values are allowed. Each shape is a rule the build is meant to keep; a violation is a problem in the
 # graph or in the build. Validate the whole graph file (it holds the ontology, so sh:class sees the subclasses).
 # 29 Nov 2026: the same rules in the names of the ontology of 29 Nov, no new rule: documentId, textForm, no page number on a

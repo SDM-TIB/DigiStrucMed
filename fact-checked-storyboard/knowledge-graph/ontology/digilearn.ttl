@@ -345,7 +345,7 @@ dl:inGuideline rdf:type owl:ObjectProperty ;
 
 
 ###  The statement a node belongs to: one link per kind of node since 2026-12-01 (until then one dl:inStatement whose domain
-###  was the union of these six classes). Each has one domain, as in Lecture 4 p. 62 (each role property: domain = its class).
+###  was the union of these six classes). Each has one domain: the class of the nodes it links.
 
 ###  http://digistructmed.org/digilearn/terms/claimInStatement
 dl:claimInStatement rdf:type owl:ObjectProperty ;
@@ -536,7 +536,7 @@ dl:classOfRecommendation rdf:type owl:DatatypeProperty ;
                          rdfs:range [ rdf:type rdfs:Datatype ; owl:oneOf ( "I" "IIa" "IIb" "III" ) ] ;
                          rdfs:domain dl:Recommendation ;
                          rdfs:label "class of recommendation" ;
-                         dl:explanation "How strongly a guideline recommends, as the guideline gives it: I (is recommended), IIa (should be considered), IIb (may be considered), III (not recommended). A value, not a node (Lecture 4: no node types that are only a value); until 2026-11-29 the link dl:hasClassOfRecommendation to a dl:ClassOfRecommendation node." ;
+                         dl:explanation "How strongly a guideline recommends, as the guideline gives it: I (is recommended), IIa (should be considered), IIb (may be considered), III (not recommended). A value, not a node; until 2026-11-29 the link dl:hasClassOfRecommendation to a dl:ClassOfRecommendation node." ;
                          dl:comesFrom "guideline text" ;
                          rdfs:seeAlso june:ClassOfRecommendation .
 
@@ -1308,7 +1308,7 @@ dl:UMLSConcept rdf:type owl:Class ;
 
 
 #################################################################
-#    Disjoint classes (2026-11-29: the circles marked d in EER v3; owl:disjointWith, Lecture 8)
+#    Disjoint classes (the circles marked d in the EER; owl:disjointWith)
 #################################################################
 
 # Not disjoint on purpose (circles marked o): the kinds of concept under MedicalConcept (2 concepts are Food and a

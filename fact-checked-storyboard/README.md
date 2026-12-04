@@ -27,7 +27,7 @@ its font (Fredoka, SIL Open Font License) is in `GALLM/fonts/`.
 | Folder | What is in it |
 |---|---|
 | `GALLM/` | the pipeline and the demo page |
-| `knowledge-graph/` | the graph's design and build: EER, ontology, RML mapping, SHACL shapes, build scripts |
+| `knowledge-graph/` | the graph's design: EER, ontology, RML mapping, SHACL shapes |
 | `docker/` | everything to run the system in containers |
 
 ## Run it with Docker
@@ -99,8 +99,8 @@ check the built graph against this design.
    `docker/graphdb/dec1_guideline-config.ttl` (ruleset `rdfsplus-optimized`: the queries need its inferences, for
    example that a TreatmentClaim is also a ConditionClaim). In Docker this is done by `docker/load-graph.sh`.
 
-Steps 4–5 are `knowledge-graph/scripts/build_knowledge_graph.py` (with `build_kg.py` and `rubbish.py`). Steps 1–3 need
-the guideline transcriptions, a model run and a local UMLS copy; their results are in `graph-tables/`.
+Steps 1–3 need the guideline transcriptions, a model run and a local UMLS copy; their results are the tables in
+`graph-tables/` of the data package, which the mapping turns into the graph.
 
 ## Sharing
 
