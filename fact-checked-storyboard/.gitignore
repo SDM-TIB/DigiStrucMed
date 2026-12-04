@@ -1,5 +1,9 @@
-.env
 __pycache__/
 *.pyc
-# saved model answers: large, rebuilt on the next run
-GALLM/runs/*model-calls*.jsonl
+.env
+question_to_video/data/
+question_to_video/runs/
+
+# the private data package and keys (docker/)
+docker/private-data/
+docker/.env

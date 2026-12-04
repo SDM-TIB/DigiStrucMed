@@ -1,0 +1,77 @@
+{
+ "made": "2026-12-01, laptop, GraphDB 11.3.3 repository dec1_guideline (knowledge_graph_2026-12-01.nq)",
+ "questions": [
+  {
+   "question": "When can I drive again after getting an ICD?",
+   "funnel": {
+    "claims_found": 614,
+    "statements": 437,
+    "on_topic": 21,
+    "near_copies": 0,
+    "kept": 10,
+    "below_cut": 11
+   },
+   "facts": [
+    "2c65cd2407f4",
+    "5e565b5fcfdf",
+    "f23894430440",
+    "628cd68d9356",
+    "ac74e8534d75",
+    "0a5c67a64fd8",
+    "a5e5141a7477",
+    "49edb9cc89b9",
+    "3a68f2574bfd",
+    "98312c7289b7"
+   ],
+   "from_run": "page-20261201-194055.json"
+  },
+  {
+   "question": "Why should I take an SGLT2 inhibitor for my heart failure?",
+   "funnel": {
+    "claims_found": 1548,
+    "statements": 1170,
+    "on_topic": 107,
+    "near_copies": 0,
+    "kept": 10,
+    "below_cut": 97
+   },
+   "facts": [
+    "79b45e460788",
+    "96cbf116ebe8",
+    "944dfad1450e",
+    "a9578b43705a",
+    "dab4aa385f4b",
+    "70ae7a3a2578",
+    "20cd3c23093b",
+    "53838304e108",
+    "bca9d7811491",
+    "249f00f793ad"
+   ],
+   "from_run": "page-20261201-195625.json"
+  },
+  {
+   "question": "What should I know about quitting smoking with heart disease?",
+   "funnel": {
+    "claims_found": 131,
+    "statements": 113,
+    "on_topic": 113,
+    "near_copies": 0,
+    "kept": 10,
+    "below_cut": 103
+   },
+   "facts": [
+    "549156f8aca3",
+    "036fe2ed6014",
+    "14616052ac4f",
+    "b4777d7f368d",
+    "cfdd08ec19ae",
+    "2a6c1d71d895",
+    "e0dd71dd8f15",
+    "c7fa615ac81a",
+    "864d4dffd59a",
+    "c584343fc986"
+   ],
+   "from_run": "page-20261201-195757.json"
+  }
+ ]
+}

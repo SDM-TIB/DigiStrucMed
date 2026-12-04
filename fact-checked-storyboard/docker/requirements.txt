@@ -1,0 +1,9 @@
+# The pipeline's Python packages, at the versions used on the laptop on 1 Dec 2026.
+# torch is installed first in the Dockerfile, from PyTorch's CPU-only index (torch==2.11.0): the container needs no GPU.
+numpy==2.5.4
+openai==3.35.1
+python-dotenv==1.2.4
+transformers==5.20.1
+huggingface-hub==2.2.0
+tokenizers==0.23.3
+safetensors==0.8.0

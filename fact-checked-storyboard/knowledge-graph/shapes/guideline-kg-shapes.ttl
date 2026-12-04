@@ -1,0 +1,203 @@
+# SHACL shapes of the DigiLearn guideline graph (2026-11-17), its integrity constraints: how many values each property
+# may have, of which class or
+# data type, and which values are allowed. Each shape is a rule the build is meant to keep; a violation is a problem in the
+# graph or in the build. Validate the whole graph file (it holds the ontology, so sh:class sees the subclasses).
+# 29 Nov 2026: the same rules in the names of the ontology of 29 Nov, no new rule: documentId, textForm, no page number on a
+# statement, class and level of evidence and the group's sex, age group and pregnancy as values (sh:in the allowed values
+# instead of sh:class a value node), no GradeShape (no grade nodes), an outcome claim's outcome any UMLS concept.
+# 1 Dec 2026 (EER of 1 Dec): the statement link has one name per kind of node (claimInStatement, readingInStatement,
+# relationInStatement, phraseInStatement, mentionInStatement, doseInStatement); the condition rule targets dl:ConditionClaim;
+# a kind of claim may not have another kind's role (sh:maxCount 0).
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix dl:  <http://digistructmed.org/digilearn/terms/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix dls: <http://digistructmed.org/digilearn/shapes/> .
+
+#################################################################
+#    Guidelines, statements, pages
+#################################################################
+
+dls:GuidelineShape a sh:NodeShape ;
+    sh:targetClass dl:Guideline ;
+    sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ] ;  # a readable label (labels layer)
+    sh:property [ sh:path dl:title ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ;
+    sh:property [ sh:path dl:documentType ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "professional" "patient" "journal" ) ] ;
+    sh:property [ sh:path dl:year ; sh:maxCount 1 ; sh:datatype xsd:gYear ] ;
+    sh:property [ sh:path dl:documentId ; sh:maxCount 1 ; sh:pattern "^[0-9a-f]{64}$" ] .
+
+dls:StatementShape a sh:NodeShape ;
+    sh:targetClass dl:GuidelineStatement ;
+    sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ] ;  # a readable label (labels layer)
+    # a statement is a recommendation or an explanation, never both and never neither
+    sh:xone ( [ sh:class dl:Recommendation ] [ sh:class dl:Explanation ] ) ;
+    sh:property [ sh:path dl:text ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ;
+    sh:property [ sh:path dl:inGuideline ; sh:minCount 1 ; sh:maxCount 1 ; sh:class dl:Guideline ] ;
+    sh:property [ sh:path dl:language ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "en" "de" ) ] ;
+    sh:property [ sh:path dl:textForm ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dl:onPage ; sh:class dl:Page ] ;
+    sh:property [ sh:path dl:classOfRecommendation ; sh:maxCount 1 ; sh:in ( "I" "IIa" "IIb" "III" ) ] ;
+    sh:property [ sh:path dl:levelOfEvidence ; sh:in ( "A" "B" "B-R" "B-NR" "C" "C-LD" "C-EO" ) ] ;
+    sh:property [ sh:path dl:mentionsConcept ; sh:class dl:UMLSConcept ] .
+
+dls:PageShape a sh:NodeShape ;
+    sh:targetClass dl:Page ;
+    sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ] ;  # a readable label (labels layer)
+    sh:property [ sh:path dl:pageNumber ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 1 ] ;
+    sh:property [ sh:path dl:pageText ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path dl:language ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "en" "de" ) ] ;
+    sh:property [ sh:path dl:inGuideline ; sh:minCount 1 ; sh:maxCount 1 ; sh:class dl:Guideline ] .
+
+#################################################################
+#    Concepts and codes
+#################################################################
+
+dls:UMLSConceptShape a sh:NodeShape ;
+    sh:targetClass dl:UMLSConcept ;
+    sh:property [ sh:path dl:cui ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^C[0-9]{7}$" ] ;
+    sh:property [ sh:path dl:name ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ;
+    sh:property [ sh:path dl:definition ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dl:hasCode ; sh:class dl:Code ] .
+
+# a medical concept is the UMLS concept's own node (one node per concept), so it must be a UMLS concept with a name
+dls:MedicalConceptShape a sh:NodeShape ;
+    sh:targetClass dl:MedicalConcept ;
+    sh:class dl:UMLSConcept ;
+    sh:property [ sh:path dl:name ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dl:hasDose ; sh:class dl:Dose ] .
+
+dls:CodeShape a sh:NodeShape ;
+    sh:targetClass dl:Code ;
+    sh:property [ sh:path skos:notation ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dl:terminology ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "mesh" "rxnorm" "loinc" ) ] ;
+    sh:property [ sh:path dl:name ; sh:maxCount 1 ] .
+
+#################################################################
+#    What the linker found
+#################################################################
+
+dls:MentionShape a sh:NodeShape ;
+    sh:targetClass dl:Mention ;
+    sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ] ;  # a readable label (labels layer)
+    sh:property [ sh:path dl:mentionInStatement ; sh:minCount 1 ; sh:maxCount 1 ; sh:class dl:GuidelineStatement ] ;
+    sh:property [ sh:path dl:surfaceForm ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dl:charStart ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:lessThan dl:charEnd ] ;
+    sh:property [ sh:path dl:charEnd ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
+    sh:property [ sh:path dl:hasLinkSet ; sh:minCount 1 ; sh:maxCount 1 ; sh:class dl:ConceptLinkSet ] .
+
+dls:LinkSetShape a sh:NodeShape ;
+    sh:targetClass dl:ConceptLinkSet ;
+    sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ] ;  # a readable label (labels layer)
+    sh:property [ sh:path dl:effectiveConcept ; sh:maxCount 1 ; sh:class dl:UMLSConcept ] ;
+    sh:property [ sh:path dl:candidateConcept ; sh:minCount 1 ; sh:class dl:UMLSConcept ] .
+
+#################################################################
+#    What the model read
+#################################################################
+
+dls:ModelRunShape a sh:NodeShape ;
+    sh:targetClass dl:ModelRun ;
+    sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ] ;  # a readable label (labels layer)
+    sh:property [ sh:path dl:model ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dl:reasoningEffort ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dl:promptSha1 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[0-9a-f]{40}$" ] .
+
+dls:MarkedPhraseShape a sh:NodeShape ;
+    sh:targetClass dl:MarkedPhrase ;
+    sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ] ;  # a readable label (labels layer)
+    sh:property [ sh:path dl:phraseInStatement ; sh:minCount 1 ; sh:maxCount 1 ; sh:class dl:GuidelineStatement ] ;
+    sh:property [ sh:path dl:surfaceForm ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dl:charStart ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:lessThan dl:charEnd ] ;
+    sh:property [ sh:path dl:charEnd ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
+    sh:property [ sh:path dl:phraseType ; sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:in ( "POPULATION" "CONDITION_OR_FINDING" "MEDICATION" "PROCEDURE_OR_INTERVENTION" "TEST_OR_MEASUREMENT" "DEVICE"
+                          "ANATOMY" "OUTCOME" "ADVERSE_EVENT" "VALUE" "TIME" "DOSE" "FREQUENCY" "ACTOR" ) ] ;
+    sh:property [ sh:path dl:headConcept ; sh:maxCount 1 ; sh:class dl:UMLSConcept ] ;
+    sh:property [ sh:path dl:containsMention ; sh:class dl:Mention ] ;
+    sh:property [ sh:path dl:fullForm ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dl:fromRun ; sh:minCount 1 ; sh:maxCount 1 ; sh:class dl:ModelRun ] .
+
+dls:RecommendationReadingShape a sh:NodeShape ;
+    sh:targetClass dl:RecommendationReading ;
+    sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ] ;  # a readable label (labels layer)
+    sh:property [ sh:path dl:readingInStatement ; sh:minCount 1 ; sh:maxCount 1 ; sh:class dl:GuidelineStatement ] ;
+    sh:property [ sh:path dl:status ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "PRESENT" "NO_RECOMMENDATION" "INSUFFICIENT_EVIDENCE" "UNCLEAR" ) ] ;
+    sh:property [ sh:path dl:operation ; sh:maxCount 1 ;
+                  sh:in ( "INITIATE" "ADMINISTER" "CONTINUE" "DISCONTINUE" "INCREASE" "DECREASE" "TITRATE" "SWITCH" "ADD" "MONITOR"
+                          "ASSESS" "PERFORM" "REFER" "COUNSEL" "SCHEDULE" "DOCUMENT" "OTHER_OPERATION" ) ] ;
+    sh:property [ sh:path dl:direction ; sh:maxCount 1 ; sh:in ( "FOR" "AGAINST" ) ] ;
+    sh:property [ sh:path dl:strength ; sh:maxCount 1 ; sh:in ( "MANDATORY" "ADVISORY" "PERMISSIVE" "UNCLEAR" ) ] ;
+    sh:property [ sh:path dl:advice ; sh:maxCount 1 ; sh:in ( "do" "avoid" "keep" ) ] ;
+    sh:property [ sh:path dl:trigger ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dl:hasTarget ; sh:class dl:MarkedPhrase ] ;
+    sh:property [ sh:path dl:forPatientGroup ; sh:class dl:PatientGroup ] ;
+    sh:property [ sh:path dl:byCareProvider ; sh:class dl:CareProvider ] ;
+    sh:property [ sh:path dl:fromRun ; sh:minCount 1 ; sh:maxCount 1 ; sh:class dl:ModelRun ] .
+
+dls:RelationReadingShape a sh:NodeShape ;
+    sh:targetClass dl:RelationReading ;
+    sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ] ;  # a readable label (labels layer)
+    sh:property [ sh:path dl:relationInStatement ; sh:minCount 1 ; sh:maxCount 1 ; sh:class dl:GuidelineStatement ] ;
+    sh:property [ sh:path dl:subjectPhrase ; sh:minCount 1 ; sh:maxCount 1 ; sh:class dl:MarkedPhrase ; sh:disjoint dl:objectPhrase ] ;
+    sh:property [ sh:path dl:objectPhrase ; sh:minCount 1 ; sh:maxCount 1 ; sh:class dl:MarkedPhrase ] ;
+    sh:property [ sh:path dl:relationType ; sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:in ( "TREATS" "PREVENTS" "CAUSES" "CAUSES_ADVERSE_EVENT" "INTERACTS_WITH" "ASSOCIATED_WITH" "HAS_OUTCOME" ) ] ;
+    sh:property [ sh:path dl:negated ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path dl:certainty ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "ASSERTED" "POSSIBLE" "CONDITIONAL" ) ] ;
+    sh:property [ sh:path dl:fromRun ; sh:minCount 1 ; sh:maxCount 1 ; sh:class dl:ModelRun ] .
+
+#################################################################
+#    Claims, doses, patient groups, care providers
+#################################################################
+
+dls:MedicalClaimShape a sh:NodeShape ;
+    sh:targetClass dl:MedicalClaim ;
+    sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ] ;  # a readable label (labels layer)
+    # exactly one kind of claim
+    sh:xone ( [ sh:class dl:TreatmentClaim ] [ sh:class dl:PreventionClaim ] [ sh:class dl:SideEffectClaim ]
+              [ sh:class dl:OutcomeClaim ] [ sh:class dl:InteractionClaim ] ) ;
+    sh:property [ sh:path dl:claimInStatement ; sh:minCount 1 ; sh:maxCount 1 ; sh:class dl:GuidelineStatement ] ;
+    sh:property [ sh:path dl:fromReading ; sh:minCount 1 ; sh:maxCount 1 ; sh:class dl:RelationReading ] ;
+    # a treatment never links to itself ("antiarrhythmics interact with antiarrhythmics")
+    sh:property [ sh:path dl:treatmentConcept ; sh:minCount 1 ; sh:maxCount 1 ; sh:class dl:Treatment ;
+                  sh:disjoint dl:conditionConcept , dl:outcomeConcept , dl:secondMedication ] .
+
+# 1 Dec 2026 (EER of 1 Dec, page A): each kind of claim has exactly its own second role, (1,1), and none of the others'.
+dls:ConditionClaimShape a sh:NodeShape ;
+    sh:targetClass dl:ConditionClaim ;   # treatment, prevention and side-effect claims (its subclasses)
+    sh:property [ sh:path dl:conditionConcept ; sh:minCount 1 ; sh:maxCount 1 ; sh:class dl:Condition ] ;
+    sh:property [ sh:path dl:outcomeConcept ; sh:maxCount 0 ] ;
+    sh:property [ sh:path dl:secondMedication ; sh:maxCount 0 ] .
+
+dls:OutcomeClaimShape a sh:NodeShape ;
+    sh:targetClass dl:OutcomeClaim ;
+    sh:property [ sh:path dl:outcomeConcept ; sh:minCount 1 ; sh:maxCount 1 ; sh:class dl:UMLSConcept ] ;
+    sh:property [ sh:path dl:conditionConcept ; sh:maxCount 0 ] ;
+    sh:property [ sh:path dl:secondMedication ; sh:maxCount 0 ] .
+
+dls:InteractionClaimShape a sh:NodeShape ;
+    sh:targetClass dl:InteractionClaim ;
+    sh:property [ sh:path dl:treatmentConcept ; sh:class dl:Medication ] ;
+    sh:property [ sh:path dl:secondMedication ; sh:minCount 1 ; sh:maxCount 1 ; sh:class dl:Medication ] ;
+    sh:property [ sh:path dl:conditionConcept ; sh:maxCount 0 ] ;
+    sh:property [ sh:path dl:outcomeConcept ; sh:maxCount 0 ] .
+
+dls:DoseShape a sh:NodeShape ;
+    sh:targetClass dl:Dose ;
+    sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ] ;  # a readable label (labels layer)
+    sh:property [ sh:path dl:doseText ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dl:doseInStatement ; sh:minCount 1 ; sh:maxCount 1 ; sh:class dl:GuidelineStatement ] .
+
+dls:PatientGroupShape a sh:NodeShape ;
+    sh:targetClass dl:PatientGroup ;
+    sh:property [ sh:path dl:name ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dl:ageGroup ; sh:maxCount 1 ; sh:in ( "child" "adolescent" "adult" "older-adult" ) ] ;
+    sh:property [ sh:path dl:sex ; sh:maxCount 1 ; sh:in ( "female" "male" ) ] ;
+    sh:property [ sh:path dl:pregnancy ; sh:maxCount 1 ; sh:in ( "pregnant" "planning-pregnancy" "postpartum" "breastfeeding" ) ] ;
+    sh:property [ sh:path dl:definedBy ; sh:or ( [ sh:class dl:Condition ] [ sh:class dl:SeverityStage ] ) ] .
+
+dls:CareProviderShape a sh:NodeShape ;
+    sh:targetClass dl:CareProvider ;
+    sh:property [ sh:path dl:name ; sh:minCount 1 ; sh:maxCount 1 ] .

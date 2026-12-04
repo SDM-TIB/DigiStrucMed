@@ -1,0 +1,1231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heart question, step by step</title>
+<link rel="icon" href="data:,">
+<style>
+/* Look C (approved by Diya 21 Nov 2026): the sunrise path with five stations and a hopping heart; the drawn room with
+   speech bubbles; rounded letters (Fredoka); plum outlines with a hard shadow. */
+/* The font comes from this project (fonts/Fredoka.ttf, SIL Open Font License, fonts/OFL.txt), not from an outside
+   server: opening the page connects to nothing but its own server. */
+@font-face { font-family: "Fredoka"; src: url("/fonts/Fredoka.ttf") format("truetype"); font-weight: 300 700; font-display: swap; }
+:root {
+  --dawn: #ffd8c2; --sun: #ffc542; --sun-soft: #fff1c9; --mint: #8fd9b6; --mint-2: #6cc7a0; --mint-soft: #e6f7ef; --ok: #1f8a63;
+  --rose: #f2557a; --rose-deep: #d93d63; --rose-soft: #ffe4ea; --sky: #7cc6f0; --plum: #3d2a4d; --plum-soft: #6f5d7c;
+  --white: #ffffff; --blush: #fff1ec; --room: #e7eeec; --alarm: #b8264c;
+  --line: 3px solid var(--plum); --pop: 5px 5px 0 var(--plum);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; color: var(--plum); background: var(--dawn); font: 400 18px/1.5 "Fredoka", "Segoe UI", system-ui, sans-serif; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 4px solid var(--sky); outline-offset: 3px; }
+[hidden] { display: none !important; }
+
+/* the map: sun, hills and the path of five stations; the heart walks it */
+/* the drawing keeps its shape (meet) at any width, so the station names never run into the title; the hills are drawn
+   far past both sides and show there instead of being cut off */
+.map { position: relative; height: clamp(220px, 25vw, 330px); overflow: hidden; }
+.map svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.title { position: relative; z-index: 2; max-width: 1120px; margin: 0 auto; padding: 26px 24px 0; }
+h1 { margin: 0; font-weight: 700; font-size: clamp(32px, 4.4vw, 50px); line-height: 1.02; letter-spacing: -.01em; }
+.station-name { font: 600 17px "Fredoka", sans-serif; fill: var(--plum); }
+.station circle.ring { fill: var(--white); stroke: var(--plum); stroke-width: 4; }
+.station.done circle.ring { fill: var(--sky); }
+.station.now circle.ring { fill: var(--sun); }
+.station.view circle.ring { stroke: var(--rose); stroke-width: 6; }
+.station.view .station-name { fill: var(--rose-deep); }
+.station.open { cursor: pointer; }
+.station.open:hover circle.ring { stroke-width: 6; }
+.station:focus { outline: none; }
+.station:focus-visible circle.ring { stroke: var(--sky); stroke-width: 7; }
+.station .icon { fill: none; stroke: var(--plum); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+
+main { max-width: 1120px; margin: 0 auto; padding: 0 24px 90px; }
+.screen.enter { animation: enter .35s ease-out; }
+@keyframes enter { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+h2 { font-weight: 700; font-size: clamp(28px, 3.4vw, 38px); line-height: 1.08; margin: 34px 0 6px; }
+.sub { margin: 0 0 22px; font-size: 19px; color: var(--plum-soft); max-width: 62ch; }
+.alert { margin: 18px 0 0; background: var(--rose-soft); border: var(--line); border-radius: 24px; padding: 12px 20px; font-weight: 500; }
+.small { font-size: 15px; color: var(--plum-soft); }
+
+/* buttons */
+.big { border: var(--line); border-radius: 999px; background: var(--rose); color: var(--white); font-weight: 600; font-size: 20px;
+  padding: 10px 26px; box-shadow: 4px 4px 0 var(--plum); cursor: pointer; }
+.big:hover { background: var(--rose-deep); }
+.big:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--plum); }
+.big:disabled { opacity: .55; cursor: default; transform: none; box-shadow: 4px 4px 0 var(--plum); }
+.plain { border: var(--line); border-radius: 999px; background: var(--white); padding: 8px 20px; font-weight: 500; cursor: pointer; }
+.plain:hover { background: var(--mint-soft); }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+
+/* screen 1: the whole room, with the question in the patient's speech bubble; on short screens the room shrinks so the
+   example questions still fit under it */
+.hero { max-width: max(560px, min(100%, calc((100vh - 420px) * 16 / 9))); margin: 0 auto; }
+.stage { position: relative; margin-top: -26px; z-index: 3; container-type: inline-size; }
+@container (max-width: 760px) {   /* a small room (short screens): the question bubble moves under the room */
+  .say.patient { position: relative; right: auto; top: auto; width: 100%; margin-top: 22px; }
+  .say.patient::after { left: 70%; top: -19px; bottom: auto; transform: rotate(225deg) skew(12deg, 12deg); }
+  .say.doctor { font-size: 15px; padding: 8px 14px; }
+}
+.window { border: var(--line); border-radius: 40px; overflow: hidden; box-shadow: 8px 8px 0 var(--plum); background: var(--room); aspect-ratio: 16 / 9; }
+.window svg { width: 100%; height: 100%; display: block; }
+.say { position: absolute; z-index: 1; background: var(--white); border: var(--line); border-radius: 34px; box-shadow: var(--pop); }
+.say::after { content: ""; position: absolute; z-index: -1; width: 34px; height: 34px; background: var(--white); border-right: var(--line); border-bottom: var(--line); }
+.say.patient { right: 3%; top: 5%; width: min(470px, 46%); padding: 18px 20px; }
+.say.patient::after { left: 46px; bottom: -19px; transform: rotate(45deg) skew(12deg, 12deg); }
+.say.doctor { left: 7%; top: 9%; padding: 12px 20px; font-weight: 500; font-size: 19px; }
+.say.doctor::after { right: 38px; bottom: -19px; transform: rotate(45deg) skew(12deg, 12deg); }
+.say label { display: block; font-weight: 600; font-size: 15px; color: var(--plum-soft); margin-bottom: 6px; }
+textarea { width: 100%; border: 0; resize: none; font: 500 22px/1.3 "Fredoka", sans-serif; color: var(--plum); background: transparent; outline: none; min-height: 58px; }
+textarea::placeholder { color: #b9aac2; }
+.say.patient:focus-within { box-shadow: 5px 5px 0 var(--plum), 0 0 0 5px var(--sky); }
+.tries { display: flex; flex-wrap: wrap; gap: 10px; margin: 26px 0 0; align-items: center; }
+.tries b { font-weight: 600; margin-right: 4px; }
+.try { border: var(--line); border-radius: 999px; background: var(--white); padding: 6px 16px; font-weight: 500; font-size: 16px; cursor: pointer; }
+.try:hover { background: var(--mint); }
+body.asked .say.patient { animation: pop-away .8s cubic-bezier(.5, -0.3, .7, 1) forwards; }
+@keyframes pop-away { 0% { transform: scale(1); } 25% { transform: scale(1.06); } 100% { transform: translate(-20vw, -50vh) scale(.1); opacity: 0; } }
+
+/* screen 2: guideline facts */
+.chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.concept { background: var(--mint-soft); border: 2px solid var(--mint-2); border-radius: 999px; padding: 5px 16px; font-weight: 600; }
+.concept small { font-weight: 400; color: var(--plum-soft); font-size: 15px; }
+.funnel { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 24px 0 8px; }
+.count { flex: 1 1 160px; background: var(--white); border: var(--line); border-radius: 28px; padding: 12px 18px; }
+.count b { display: block; font-size: 32px; font-weight: 700; line-height: 1.1; }
+.count span { font-weight: 500; }
+.count small { display: block; font-size: 14px; color: var(--plum-soft); line-height: 1.35; margin-top: 2px; }
+.count.kept { background: var(--sun-soft); box-shadow: var(--pop); }
+.arrow { font-size: 24px; color: var(--plum-soft); }
+.cuts { margin: 10px 0 0; padding-left: 22px; font-size: 16px; color: var(--plum-soft); }
+.cuts li { margin: 4px 0; } .cuts b { color: var(--rose-deep); }
+details { margin: 18px 0 0; }
+details > summary { cursor: pointer; font-weight: 600; color: var(--plum); display: inline-block; border-bottom: 2px dotted var(--plum-soft); }
+pre { white-space: pre-wrap; background: var(--white); border: 2px solid var(--plum); border-radius: 18px; padding: 14px; font: 13px/1.5 Consolas, "Cascadia Mono", monospace; margin: 8px 0 0; }
+.qname { font-weight: 600; margin: 14px 0 0; font-size: 15px; }
+.facts { display: grid; gap: 16px; margin-top: 26px; }
+.fact { display: grid; grid-template-columns: 48px 1fr; gap: 14px; background: var(--white); border: var(--line); border-radius: 28px; padding: 16px 20px; }
+.num { width: 44px; height: 44px; border-radius: 50%; background: var(--sun); border: var(--line); display: grid; place-items: center; font-weight: 700; }
+.fact p { margin: 0; font-size: 18px; line-height: 1.45; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tag { font-size: 14px; font-weight: 500; border-radius: 999px; padding: 1px 10px; background: var(--blush); border: 2px solid #f6c9b6; }
+.tag.grade { background: var(--mint-soft); border-color: var(--mint-2); }
+.tag.caution { background: var(--sun-soft); border-color: var(--sun); }
+.searching { display: flex; align-items: center; gap: 14px; background: var(--white); border: var(--line); border-radius: 28px; padding: 14px 20px; font-weight: 500; }
+.dots span { display: inline-block; width: 10px; height: 10px; margin: 0 2px; border-radius: 50%; background: var(--rose); animation: bob 1s infinite ease-in-out; }
+.dots span:nth-child(2) { animation-delay: .15s; background: var(--sun); } .dots span:nth-child(3) { animation-delay: .3s; background: var(--mint-2); }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+/* the retrieved subgraph */
+.graph-box { margin-top: 26px; background: var(--white); border: var(--line); border-radius: 32px; padding: 18px 20px 12px; box-shadow: var(--pop); }
+.graph-box h3 { margin: 0 0 4px; font-size: 22px; }
+.graph-box .small { margin: 0 0 6px; max-width: 80ch; }
+#graph { display: block; width: 100%; min-width: 760px; height: auto; font-family: "Fredoka", sans-serif; }
+#graph .col { font-size: 14px; font-weight: 600; fill: var(--plum-soft); }
+#graph .edge { fill: none; stroke: var(--plum); stroke-opacity: .3; stroke-width: 2.2; transition: stroke-opacity .2s, stroke .2s; }
+#graph .edge.broader { stroke-dasharray: 5 6; stroke-opacity: .55; }
+#graph .node { transition: opacity .2s; }
+#graph .node rect, #graph .node circle { stroke: var(--plum); stroke-width: 2.5; }
+#graph .concept rect { fill: var(--white); } #graph .concept.asked rect { fill: var(--mint); stroke-width: 3.5; }
+#graph .claim rect { fill: var(--sun-soft); }
+#graph .fnode circle { fill: var(--sun); } #graph .fnode { cursor: pointer; }
+#graph .gdb { cursor: pointer; }
+#graph .gdb circle { fill: var(--white); stroke: var(--plum); stroke-width: 1.8; }
+#graph .gdb text { font-size: 12px; font-weight: 700; fill: var(--plum); }
+#graph .gdb:hover circle, #graph .gdb:focus circle { fill: var(--sun); }
+#graph .source rect { fill: var(--rose-soft); }
+#graph text.label { font-size: 14px; font-weight: 500; fill: var(--plum); }
+#graph .claim text.label { font-size: 13px; }
+#graph .fnode text.label { font-size: 14px; font-weight: 700; }
+#graph .page { font-size: 12px; fill: var(--plum-soft); }
+#graph.focus .node:not(.hot) { opacity: .2; }
+#graph.focus .edge:not(.hot) { stroke-opacity: .07; }
+#graph.focus .edge.hot { stroke: var(--rose); stroke-opacity: .95; stroke-width: 3; }
+#graph .fnode:focus { outline: none; } #graph .fnode:focus-visible circle { stroke: var(--sky); stroke-width: 5; }
+/* PREVIEW (8771 only): the walk through the graph, one fact at a time, with the predicate on each line */
+.walk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 10px 0 8px; }
+.walk-bar select { font: inherit; border: 2px solid var(--plum); border-radius: 14px; padding: 6px 10px; background: var(--white); max-width: 52ch; }
+.walk-bar .preview { font-size: 14px; color: var(--plum-soft); }
+.walk-bar button:focus-visible, .walk-bar select:focus-visible { outline: 3px solid var(--sky); outline-offset: 3px; }
+.walk-caption { background: var(--sun-soft); border: 2px solid var(--plum); border-radius: 20px; padding: 10px 16px; margin: 0 0 10px; max-width: 92ch; }
+.walk-caption strong { display: block; font-size: 17px; margin-bottom: 2px; }
+.walk-caption p { margin: 0; }
+.graph-box.walking > .small { display: none; }   /* more room for the drawing while the walk plays */
+/* PREVIEW (8771 only): the card that says a claim or an advice node in plain words */
+.graph-box { position: relative; }
+.node-card { position: absolute; z-index: 5; max-width: 440px; background: var(--white); border: 2px solid var(--plum); border-radius: 16px;
+  padding: 10px 14px; box-shadow: var(--pop); font-size: 15px; line-height: 1.45; pointer-events: none; }
+.node-card strong { display: block; font-size: 14px; color: var(--plum-soft); margin-bottom: 4px; }
+.node-card p { margin: 2px 0; }
+.node-card b { font-weight: 600; }
+#graph .claim { cursor: help; }
+#graph .claim:focus { outline: none; } #graph .claim:focus-visible rect { stroke: var(--sky); stroke-width: 4; }
+#graph.focus .node.now rect, #graph.focus .node.now circle { stroke: var(--rose-deep); stroke-width: 4.5; }
+#graph.focus .edge.now { stroke: var(--rose-deep); stroke-opacity: 1; stroke-width: 4; }
+#graph .plabel { font-size: 12px; font-weight: 600; fill: var(--plum); paint-order: stroke; stroke: var(--white); stroke-width: 5px; stroke-linejoin: round; pointer-events: none; }
+#graph .plabel.now { fill: var(--rose-deep); font-size: 13px; }
+.fact.flash { animation: flash 1.2s ease-out; }
+@keyframes flash { 0%, 40% { background: var(--sun-soft); box-shadow: var(--pop); } 100% { background: var(--white); } }
+/* 112 (DRAFT). A deeper red than the page's rose, so white text on it is easy to read (contrast about 6:1). */
+.call112 { display: inline-flex; align-items: center; gap: 14px; background: var(--alarm); color: var(--white); border: var(--line);
+  border-radius: 999px; padding: 6px 26px 6px 10px; font-weight: 600; text-decoration: none; box-shadow: 4px 4px 0 var(--plum); }
+.call112 b { font-size: 44px; line-height: 1; background: var(--white); color: var(--alarm); border-radius: 999px; padding: 4px 16px; }
+.call112 span { display: grid; font-size: 17px; line-height: 1.25; }
+.call112:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--plum); }
+.call112:focus-visible { outline: 4px solid var(--sky); outline-offset: 4px; }
+/* the doctor's reply to "I have chest pain ...": in the room's first screen, nothing else follows */
+.reply { margin: 30px 0 8px; }
+.reply .bubble { box-shadow: 8px 8px 0 var(--plum); }
+.reply .bubble p { padding: 0; margin: 0 0 6px; max-width: 60ch; }
+.reply .bubble p b { color: var(--alarm); }
+.reply .bubble .call112 { margin: 16px 0 18px; }
+.reply .de p { font-size: 18px; font-weight: 400; color: var(--plum-soft); }
+.reply .meta { font-size: 14px; color: var(--plum-soft); margin: 12px 0 0; }
+.reply .meta a { color: inherit; }
+.draft { display: inline-block; background: var(--sun-soft); border: 2px solid var(--sun); font-weight: 600; font-size: 14px;
+  border-radius: 999px; padding: 2px 12px; margin-top: 10px; }
+/* the short line for a question that touches a red flag but is not about now ("What is chest pain?") */
+.sos { background: var(--alarm); color: var(--white); border: var(--line); border-radius: 26px; box-shadow: var(--pop);
+  padding: 12px 14px 12px 22px; margin: 22px 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; }
+.sos p { margin: 0; flex: 1 1 320px; font-weight: 600; font-size: 19px; line-height: 1.35; }
+.sos p span { display: block; font-weight: 400; font-size: 16px; opacity: .95; }
+.sos .call112 { background: var(--white); color: var(--alarm); box-shadow: 3px 3px 0 var(--plum); }
+.sos .call112 b { background: var(--alarm); color: var(--white); font-size: 30px; }
+.sos .call112 span { font-size: 15px; }
+
+/* "Did you mean ...?": the doctor checks a guessed word before anything is looked up */
+.askback { margin: 4px 0 22px; }
+.askback .bubble { background: var(--sun-soft); }
+.askback .bubble::before { background: var(--sun-soft); }
+.askback .bubble p { padding-right: 0; }
+.picks { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 6px; }
+.pick { border: var(--line); border-radius: 22px; background: var(--white); padding: 8px 16px; cursor: pointer; text-align: left; line-height: 1.3; }
+.pick b { display: block; font-size: 19px; font-weight: 600; }
+.pick small { font-size: 14px; color: var(--plum-soft); }
+.pick[aria-pressed="true"] { background: var(--mint); box-shadow: 3px 3px 0 var(--plum); }
+.pick[aria-pressed="true"] b::before { content: "✓ "; }
+.pick:focus-visible, .askback .big:focus-visible, .askback .plain:focus-visible { outline: 3px solid var(--sky); outline-offset: 3px; }
+.nothing { background: var(--sun-soft); border: var(--line); border-radius: 28px; padding: 16px 22px; margin-top: 22px; }
+.nothing h3 { margin: 0 0 6px; font-size: 21px; }
+.nothing ul { margin: 0; padding-left: 22px; } .nothing li { margin: 5px 0; }
+
+/* screen 3: the doctor's lines, checked, as speech bubbles with stamps */
+.lines { display: grid; gap: 22px; }
+.line { display: grid; grid-template-columns: 76px 1fr; gap: 18px; align-items: start; }
+.face { width: 76px; height: 76px; border-radius: 50%; border: var(--line); overflow: hidden; background: var(--room); }
+.face svg { width: 100%; height: 100%; display: block; }
+.bubble { position: relative; background: var(--white); border: var(--line); border-radius: 28px; box-shadow: var(--pop); padding: 16px 22px; }
+.bubble::before { content: ""; position: absolute; left: -15px; top: 24px; width: 24px; height: 24px; background: var(--white); border-left: var(--line); border-bottom: var(--line); transform: rotate(45deg); }
+.bubble p { margin: 0; font-size: 21px; font-weight: 500; line-height: 1.35; padding-right: 170px; }
+.bubble .first { font-size: 17px; color: var(--plum-soft); text-decoration: line-through; text-decoration-color: var(--rose); margin: 0 0 6px; padding-right: 170px; }
+.how { margin-top: 8px; font-size: 15px; color: var(--plum-soft); }
+.how.bad { color: var(--rose-deep); font-weight: 500; }
+.changes { margin: 10px 0 0; padding: 10px 14px 10px 32px; font-size: 15px; color: var(--plum); background: var(--sun-soft); border-radius: 16px; }
+.changes li { margin: 3px 0; }
+.changes b { font-weight: 600; }
+.changes .was { display: block; color: var(--plum-soft); font-style: italic; }
+.bubble details { margin-top: 6px; font-size: 15px; }
+.bubble details > summary { font-weight: 500; color: var(--plum-soft); }
+.bubble details q { display: block; margin-top: 6px; color: var(--plum); font-style: italic; }
+.stamp { position: absolute; right: 18px; top: 14px; transform: rotate(-7deg); border: 3px solid currentColor; border-radius: 14px; padding: 2px 12px; font-weight: 700; font-size: 16px; background: var(--white); white-space: nowrap; }
+.stamp.ok { color: var(--ok); } .stamp.no { color: var(--rose-deep); } .stamp.wait { color: var(--plum-soft); transform: none; border-style: dashed; animation: breathe 1.4s infinite ease-in-out; }
+.stamp.fixed { color: var(--plum-soft); transform: rotate(-4deg); }
+@keyframes breathe { 50% { opacity: .45; } }
+.line.dropped .bubble { background: var(--blush); box-shadow: none; }
+.line.dropped .bubble::before { background: var(--blush); }
+.line.dropped p { color: var(--plum-soft); text-decoration: line-through; text-decoration-color: var(--rose); text-decoration-thickness: 2px; }
+.line.fixed .bubble { background: var(--mint-soft); box-shadow: none; }
+.line.fixed .bubble::before { background: var(--mint-soft); }
+.left-out li { margin: 4px 0; font-size: 16px; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; margin-top: 12px; background: var(--white); border-radius: 18px; overflow: hidden; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 2px solid var(--blush); }
+th { font-weight: 600; color: var(--plum-soft); }
+.wrap { overflow-x: auto; }
+
+/* screen 4: the scenes as a comic strip drawn with the real kit */
+.strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 22px; }
+.panel { background: var(--white); border: var(--line); border-radius: 26px; overflow: hidden; box-shadow: var(--pop); display: flex; flex-direction: column; }
+.panel .pic { position: relative; aspect-ratio: 16 / 9; border-bottom: var(--line); background: var(--room); }
+.panel .pic svg { width: 100%; height: 100%; display: block; }
+.panel .n { position: absolute; left: 10px; top: 10px; width: 34px; height: 34px; border-radius: 50%; background: var(--sun); border: var(--line); display: grid; place-items: center; font-weight: 700; font-size: 15px; }
+.panel .words { padding: 12px 16px 4px; font-weight: 500; line-height: 1.35; }
+.panel .words.notice { font-style: italic; color: var(--plum-soft); }
+.panel .meta { padding: 0 16px 14px; margin-top: auto; font-size: 14px; color: var(--plum-soft); display: flex; flex-wrap: wrap; gap: 6px; }
+.panel .meta span { background: var(--blush); border-radius: 999px; padding: 1px 10px; }
+.panel .meta .obj { background: var(--mint-soft); color: var(--ok); font-weight: 600; }
+.panel.patient .words::before { content: "Patient: "; color: var(--rose-deep); font-weight: 600; }
+.panel.doctor .words::before { content: "Doctor: "; color: var(--ok); font-weight: 600; }
+.make { margin-top: 30px; background: var(--white); border: var(--line); border-radius: 32px; padding: 20px 24px; box-shadow: var(--pop); display: flex; flex-wrap: wrap; align-items: center; gap: 16px 22px; }
+.make p { margin: 0; flex: 1 1 300px; color: var(--plum-soft); }
+
+/* screen 5: the video */
+.vsteps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.vsteps li { background: var(--white); border: var(--line); border-radius: 22px; padding: 10px 12px; font-size: 15px; font-weight: 500; line-height: 1.3; }
+.vsteps li b { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--plum); margin-bottom: 6px; font-size: 14px; }
+.vsteps li.active { background: var(--sun-soft); } .vsteps li.active b { background: var(--sun); animation: breathe 1.2s infinite; }
+.vsteps li.done { background: var(--mint-soft); } .vsteps li.done b { background: var(--mint-2); color: var(--white); border-color: var(--plum); }
+.vsteps li.fail { background: var(--rose-soft); } .vsteps li.fail b { background: var(--rose); color: var(--white); }
+.film { margin-top: 26px; }
+.notice { display: inline-block; background: var(--sun-soft); border: 2px solid var(--sun); font-weight: 600; font-size: 15px; border-radius: 999px; padding: 3px 14px; margin-bottom: 12px; }
+.tv { border: var(--line); border-radius: 30px; overflow: hidden; box-shadow: 8px 8px 0 var(--plum); background: var(--plum); }
+.tv video { width: 100%; display: block; }
+.passed { margin-top: 14px; font-weight: 500; }
+.review { margin-top: 18px; background: var(--sun-soft); border: 2px solid var(--sun); border-radius: 24px; padding: 12px 20px; font-size: 16px; }
+.review ul { margin: 6px 0 0; padding-left: 20px; }
+
+@media (max-width: 820px) {
+  .map { height: auto; }
+  .map svg { position: static; display: block; height: auto; aspect-ratio: 1200 / 300; margin-top: 10px; }
+  .station-name { font-size: 26px; }
+  .stage { margin-top: 8px; }
+  .say.patient { position: relative; right: auto; top: auto; width: 100%; margin-top: 22px; }
+  .say.patient::after { left: 70%; top: -19px; bottom: auto; transform: rotate(225deg) skew(12deg, 12deg); }
+  .say.doctor { font-size: 14px; padding: 6px 12px; top: 6%; }
+  .say.doctor::after { width: 20px; height: 20px; bottom: -12px; right: 24px; }
+  .line { grid-template-columns: 52px 1fr; gap: 12px; } .face { width: 52px; height: 52px; }
+  .bubble p, .bubble .first { padding-right: 0; padding-top: 42px; } .bubble .first + p { padding-top: 0; }
+  .vsteps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .arrow { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<header class="map">
+  <div class="title"><h1>Your heart question,<br>step by step</h1></div>
+  <svg viewBox="0 0 1200 300" preserveAspectRatio="xMidYMax meet" role="group" aria-label="The five steps; finished steps can be opened">
+    <circle cx="1080" cy="78" r="46" fill="#ffc542"/>
+    <path d="M-1600 190 C -1100 140, -500 230, 0 210 C 180 150, 330 190, 520 170 S 900 120, 1200 170 S 2000 140, 2800 190 V300 H-1600Z" fill="#6cc7a0"/>
+    <path d="M-1600 245 C -1100 205, -500 262, 0 240 C 220 200, 420 250, 640 225 S 1000 190, 1200 230 S 2000 205, 2800 240 V300 H-1600Z" fill="#8fd9b6"/>
+    <path d="M120 232 C 230 200, 300 250, 380 226 S 540 196, 620 222 S 780 250, 860 214 S 1000 196, 1080 226" fill="none" stroke="#3d2a4d" stroke-width="4" stroke-dasharray="1 14" stroke-linecap="round"/>
+    <g id="stations"></g>
+    <g id="heart" aria-hidden="true"><path d="M0 8 C -26 -8, -16 -30, 0 -18 C 16 -30, 26 -8, 0 8Z" fill="#f2557a" stroke="#3d2a4d" stroke-width="3.5" stroke-linejoin="round"/></g>
+  </svg>
+</header>
+
+<main>
+  <aside id="sos" class="sos" role="alert" hidden></aside>
+  <div id="error" class="alert" role="alert" hidden></div>
+
+  <section class="screen hero" id="screen-0">
+    <div class="stage">
+      <div class="window" id="room" role="img" aria-label="The cartoon doctor and patient in the consultation room"></div>
+      <div class="say doctor">Hello! What would you like to know?</div>
+      <form class="say patient" id="ask-form">
+        <label for="q">The patient asks</label>
+        <textarea id="q" rows="2" maxlength="300" placeholder="Type a question about your heart"></textarea>
+        <button class="big" id="go" type="submit">Ask the doctor</button>
+      </form>
+    </div>
+    <div id="reply" class="reply" role="alert" hidden></div>
+    <div class="tries" id="tries"><b>Or try:</b></div>
+  </section>
+
+  <section class="screen" id="screen-1" hidden>
+    <h2>What the heart guidelines say</h2>
+    <p class="sub" id="facts-sub">The question's words are matched to the guideline graph, and fixed queries collect what the guidelines say about them.</p>
+    <div id="searching" class="searching"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span>Looking up your question in the guideline graph</div>
+    <div id="askback" class="askback" aria-live="polite"></div>
+    <div class="chips" id="concepts"></div>
+    <div id="funnel"></div>
+    <details id="queries" hidden><summary>Show the graph queries that were run</summary>
+      <p class="small">Written once in the code (graph_facts.py); only the question's concepts are filled in. No AI writes or changes them.</p>
+      <div id="query-list"></div></details>
+    <div id="graph-box" class="graph-box" hidden>
+      <h3>How the facts hang together in the graph</h3>
+      <p class="small">Read it left to right: the concepts, what each guideline sentence says about them, the facts kept, and the guideline they come from. Concepts from your question are green; a dashed line means "reached through a broader concept". Point at a fact to follow its path, or click it to read it. The small ↗ on each node opens that real node in GraphDB's Visual graph, where you can expand its neighbours (GraphDB must be open).</p>
+      <div class="walk-bar">
+        <button class="plain" id="walk-start" type="button">Show the walk</button>
+        <label>Fact to follow <select id="walk-fact"></select></label>
+        <span id="walk-controls" hidden><button class="plain" id="walk-back" type="button">Back</button> <button class="plain" id="walk-play" type="button">Pause</button> <button class="plain" id="walk-next" type="button">Next</button></span>
+      </div>
+      <div id="walk-caption" class="walk-caption" aria-live="polite" hidden></div>
+      <div class="wrap"><svg id="graph" role="img" aria-label="The part of the knowledge graph that was retrieved"></svg></div>
+      <div id="node-card" class="node-card" role="tooltip" hidden></div>
+    </div>
+    <div class="facts" id="facts"></div>
+    <div id="nothing-1"></div>
+  </section>
+
+  <section class="screen" id="screen-2" hidden>
+    <h2>The doctor's lines, checked one by one</h2>
+    <p class="sub">One model (gpt-oss-20b) writes a line for each fact. Code checks the numbers, cautions and abbreviations, and a second model (gpt-oss-120b) checks the line against its own fact only. A line that fails is rewritten once or removed.</p>
+    <div id="writing" class="searching"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span>The writer is turning the facts into spoken lines</div>
+    <div class="lines" id="lines"></div>
+    <div id="nothing-2"></div>
+    <details id="left-out" hidden><summary>Facts the writer left out, and why</summary><ul class="left-out" id="left-out-list"></ul></details>
+    <details id="prompt-box" hidden><summary>The video prompt and its sources</summary>
+      <div class="row" style="margin-top:10px"><button class="plain" id="copy" type="button">Copy the prompt</button></div>
+      <pre id="prompt"></pre>
+      <div class="wrap"><table id="sources"></table></div></details>
+    <p class="small" id="summary"></p>
+  </section>
+
+  <section class="screen" id="screen-3" hidden>
+    <h2>What the video shows</h2>
+    <p class="sub">For every line, code picks the camera, what the doctor and the patient do, and at most one object, only from fixed lists. An object must fit its line, and an object the line warns against is never shown. No words are added here, and no AI is used.</p>
+    <div id="board-problems" class="alert" hidden></div>
+    <div class="strip" id="strip"></div>
+    <div class="make">
+      <p>Two voices read the lines, every word is checked, and the doctor and patient are drawn frame by frame. If any check fails, no video is made. It takes about a minute or two.</p>
+      <button class="big" id="make" type="button">Make the video</button>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-4" hidden>
+    <h2>Your video</h2>
+    <p class="sub" id="video-sub">Making the video. Every check must pass before you see it.</p>
+    <ol class="vsteps" id="vsteps"></ol>
+    <p class="small" id="vtime"></p>
+    <div id="vresult"></div>
+    <div class="row" style="margin-top:22px"><button class="plain" id="again" type="button" hidden>Make it again</button><button class="plain" id="new-question" type="button">Ask a new question</button></div>
+  </section>
+</main>
+
+<script src="/kit.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const STATIONS = [[120, 232, 'Your question', 'q'], [380, 226, 'Guideline facts', 'book'], [620, 222, 'Checked script', 'check'],
+                  [860, 214, 'Scenes', 'panels'], [1080, 226, 'Your video', 'play']];
+const ICONS = {
+  q: '<path d="M-7 -6a7 7 0 1 1 10 6c-2 1-3 2.5-3 4.5"/><circle cx="0" cy="11" r="1.2" fill="#3d2a4d"/>',
+  book: '<path d="M0 -8c-5-3-11-3-15-1v18c4-2 10-2 15 1 5-3 11-3 15-1V-9c-4-2-10-2-15 1z"/><path d="M0 -8v18"/>',
+  check: '<path d="M-11 0l7 7 14-15"/>',
+  panels: '<rect x="-13" y="-11" width="11" height="10" rx="2"/><rect x="2" y="-11" width="11" height="10" rx="2"/><rect x="-13" y="3" width="26" height="9" rx="2"/>',
+  play: '<path d="M-5 -10v20l15-10z" fill="#3d2a4d"/>'};
+const VSTEPS = ['Voices', 'Every line, word for word', 'Timeline and sound', 'The whole sound track', 'Reading time, then drawing', 'Picture and sound together'];
+const CHECKS = {speech_lines: 'every line, word for word', speech_mix: 'the whole sound track', reading_time: 'reading time'};
+
+let reached = 0, viewing = 0, heartAt = 0, hopping = false, hops = Promise.resolve();
+let recordName = null, slotsByN = {}, cards = {}, closingCard = null, autoNext = null;
+let videoRun = 0;   // a new question or a new video stops the page from following an older video
+
+/* ---- the map ---------------------------------------------------------------------------------------------------- */
+function drawStations() {
+  $('stations').innerHTML = STATIONS.map(([x, y, name, icon], i) => {
+    const cls = ['station', i < reached ? 'done' : i === reached ? 'now' : '', i === viewing ? 'view' : '', i <= reached ? 'open' : ''].join(' ');
+    const open = i <= reached ? ` role="button" tabindex="0" aria-label="Open: ${name}"` : ` aria-label="${name}, not reached yet"`;
+    return `<g class="${cls}" data-i="${i}" transform="translate(${x} ${y})"${open}><circle class="ring" r="${i === reached ? 30 : 26}"/>
+      <g class="icon">${ICONS[icon]}</g><text class="station-name" y="-42" text-anchor="middle">${name}</text></g>`;
+  }).join('');
+  if (!hopping) placeHeart(STATIONS[heartAt][0], STATIONS[heartAt][1]);
+}
+function placeHeart(x, y) { $('heart').setAttribute('transform', `translate(${x + 26} ${y + 22})`); }
+function hopOne(from, to) {
+  return new Promise(done => {
+    const [x0, y0] = STATIONS[from], [x1, y1] = STATIONS[to], t0 = performance.now(), ms = STILL ? 1 : 750;
+    hopping = true;
+    (function step(t) {
+      const k = Math.min(1, (t - t0) / ms), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      placeHeart(x0 + (x1 - x0) * e, y0 + (y1 - y0) * e - Math.sin(Math.PI * k) * 70);
+      if (k < 1) requestAnimationFrame(step); else { hopping = false; heartAt = to; done(); }
+    })(t0);
+  });
+}
+const STAY = 3000;   // each page stays at least this long, so saved answers (which come at once) do not flash by
+let shownAt = 0;
+const wait = ms => new Promise(r => setTimeout(r, Math.max(0, ms)));
+function reach(i, openIt = true, stay = true) {   // the heart hops station by station to i; then the page for i opens
+  hops = hops.then(async () => {
+    while (heartAt < i) {
+      if (stay && viewing === heartAt && heartAt > 0) await wait(STAY - (performance.now() - shownAt));
+      reached = heartAt + 1; drawStations(); await hopOne(heartAt, heartAt + 1);
+    }
+    reached = Math.max(reached, i);
+    if (openIt) show(i); else drawStations();
+  });
+  return hops;
+}
+function show(i) {
+  viewing = i; shownAt = performance.now();
+  document.querySelectorAll('.screen').forEach(s => { s.hidden = s.id !== 'screen-' + i; });
+  const screen = $('screen-' + i);
+  screen.classList.remove('enter'); void screen.offsetWidth; screen.classList.add('enter');
+  drawStations();
+  if (i > 0) window.scrollTo({top: Math.max(0, document.querySelector('main').offsetTop - 20)});
+}
+function openStation(target) {
+  const g = target.closest && target.closest('.station.open');
+  if (!g) return;
+  clearTimeout(autoNext);
+  show(+g.dataset.i);
+}
+$('stations').addEventListener('click', e => openStation(e.target));
+$('stations').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openStation(e.target); } });
+
+/* ---- screen 1: the room ----------------------------------------------------------------------------------------- */
+function drawRoom(blink) {
+  $('room').innerHTML = KIT.scene({doctor: {action: 'smiles warmly', ...(blink === 'doctor' ? {eyes: 'closed'} : {})},
+                                   patient: {action: 'asks the question', ...(blink === 'patient' ? {eyes: 'closed'} : {})}, shot: 'wide'});
+}
+drawRoom();
+if (!STILL) {   // the two of them blink now and then while you type
+  let turn = 0;
+  setInterval(() => {
+    if (viewing !== 0 || document.hidden) return;
+    const who = turn++ % 2 ? 'patient' : 'doctor';
+    drawRoom(who); setTimeout(() => drawRoom(), 140);
+  }, 2300);
+}
+const FACE = KIT.scene({doctor: 'explains', patient: 'listens', view: [470, 390, 250, 250]});
+function face() { const f = el('div', 'face'); f.innerHTML = FACE; f.setAttribute('aria-hidden', 'true'); return f; }
+
+function showError(message) { const e = $('error'); e.textContent = message; e.hidden = false; }
+function hideError() { $('error').hidden = true; }
+
+function reset() {
+  clearTimeout(autoNext); videoRun++;
+  reached = 0; heartAt = 0; recordName = null; slotsByN = {}; cards = {}; closingCard = null;
+  ['askback', 'concepts', 'funnel', 'query-list', 'graph', 'facts', 'nothing-1', 'lines', 'nothing-2', 'left-out-list', 'prompt', 'sources', 'summary', 'strip', 'vresult', 'vsteps', 'vtime'].forEach(id => { $(id).textContent = ''; });
+  ['queries', 'graph-box', 'left-out', 'prompt-box', 'board-problems', 'again', 'sos', 'reply'].forEach(id => { $(id).hidden = true; });
+  $('sos').textContent = ''; $('reply').textContent = ''; document.querySelector('.say.doctor').textContent = GREETING;
+  $('searching').hidden = false; $('writing').hidden = false;
+  $('facts-sub').textContent = "The question's words are matched to the guideline graph, and fixed queries collect what the guidelines say about them.";
+  hideError(); drawStations();
+}
+
+let asking = '';   // the question as typed, sent again with the patient's answer to "Did you mean ...?"
+let toFacts = null;   // the hop to the facts screen; a symptom now cancels it and the page stays in the room
+const GREETING = document.querySelector('.say.doctor').textContent;
+async function ask(question, confirmed) {
+  reset();
+  asking = question;
+  document.body.classList.add('asked');
+  $('go').disabled = true;
+  let answer;
+  try {
+    const body = confirmed === undefined ? {question} : {question, confirmed};
+    const response = await fetch('/ask', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    answer = await response.json();
+    if (!response.ok) throw new Error(answer.error);
+  } catch (error) {
+    document.body.classList.remove('asked'); $('go').disabled = false;
+    showError(error.message.includes('fetch') ? 'The demo page is not answering. Start it again with demo_page.py.' : error.message);
+    return;
+  }
+  setTimeout(() => document.body.classList.remove('asked'), 900);
+  toFacts = setTimeout(() => reach(1), STILL ? 0 : 600);
+  let next = 0;
+  const poll = async () => {
+    try {
+      const job = await (await fetch(`/job/${answer.id}?since=${next}`)).json();
+      job.events.forEach(handle); next = job.next;
+      if (job.done) { $('go').disabled = false; return; }
+    } catch (error) { showError('Lost contact with the demo page. Is demo_page.py still running?'); $('go').disabled = false; return; }
+    setTimeout(poll, 800);
+  };
+  poll();
+}
+$('ask-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const q = $('q').value.trim();
+  if (!q) { showError('Type a question first.'); $('q').focus(); return; }
+  ask(q);
+});
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('ask-form').requestSubmit(); } });
+$('q').addEventListener('input', hideError);
+fetch('/examples').then(r => r.json()).then(list => list.forEach(x => {
+  const b = el('button', 'try', x.label); b.type = 'button'; b.title = x.question;
+  b.onclick = () => { $('q').value = x.question; $('ask-form').requestSubmit(); };
+  $('tries').appendChild(b);
+})).catch(() => {});
+
+/* ---- events from the pipeline ----------------------------------------------------------------------------------- */
+function handle(event) {
+  if (event.step === 'emergency') emergency(event);
+  else if (event.step === 'ask_back') askBack(event);
+  else if (event.step === 'facts') showFacts(event);
+  else if (event.step === 'written') { reach(2); event.lines.forEach(lineCard); if (!event.lines.length) $('writing').hidden = true; }
+  else if (event.step === 'checked') { $('writing').hidden = true; if (event.part === 'line') lineCard(event.line); else fixedLine(event.part, event.result); }
+  else if (event.step === 'done') finish(event.record);
+  else if (event.step === 'storyboard') showBoard(event);
+  else if (event.step === 'error') { showError(event.message); $('searching').hidden = true; $('writing').hidden = true; }
+}
+
+/* ---- 112 (DRAFT) ---------------------------------------------------------------------------------------------------
+   All words come fixed from the server (graph_facts.EMERGENCY); nothing here is written by a model. A symptom the patient
+   has now: the doctor answers in the room and nothing else follows. A question that only touches a red flag ("What is chest
+   pain?"): one short line above the normal answer. */
+function call112(number) {
+  const a = el('a', 'call112'); a.href = 'tel:' + number;
+  const words = el('span'); words.append(el('span', null, 'Notruf anrufen'), el('span', null, 'Call now'));
+  a.append(el('b', null, number), words);
+  a.setAttribute('aria-label', `Notruf ${number} anrufen, call ${number}`);
+  return a;
+}
+function sayLine(text, call) {   // one line of the reply, with the call to action in bold
+  const p = el('p'), at = text.indexOf(call);
+  if (at < 0) p.textContent = text; else p.append(text.slice(0, at), el('b', null, call), text.slice(at + call.length));
+  return p;
+}
+function emergency(event) {
+  if (!event.now) {
+    const box = $('sos'); box.textContent = '';
+    const p = el('p', null, event.short.en); const de = el('span', null, event.short.de); de.lang = 'de'; p.appendChild(de);
+    box.append(p, call112(event.number)); box.hidden = false;
+    return;
+  }
+  clearTimeout(toFacts);
+  $('searching').hidden = true;
+  document.querySelector('.say.doctor').textContent = event.call.en;
+  const box = $('reply'); box.textContent = '';
+  const line = el('div', 'line'), b = el('div', 'bubble');
+  event.reply.en.forEach(text => b.appendChild(sayLine(text, event.call.en)));
+  b.appendChild(call112(event.number));
+  const de = el('div', 'de'); de.lang = 'de';
+  event.reply.de.forEach(text => de.appendChild(sayLine(text, event.call.de)));
+  b.appendChild(de);
+  const meta = el('p', 'meta'); meta.append('Based on: ');
+  event.based_on.forEach((s, i) => { const a = el('a', null, s.name); a.href = s.url; a.target = '_blank'; a.rel = 'noopener'; meta.append(...(i ? ['; ', a] : [a])); });
+  meta.append('. No video is made for a symptom you have now.');
+  b.append(meta, el('span', 'draft', 'Draft: these words still need a clinician’s check'));
+  line.append(face(), b); box.appendChild(line); box.hidden = false;
+  hops.then(() => {   // stay in the room (back from the facts page if the heart had already hopped there), then show the reply
+    heartAt = 0; reached = 0; show(0);
+    // an instant jump: a smooth one could be thrown off by the facts page's own scroll still running
+    requestAnimationFrame(() => window.scrollTo({top: box.getBoundingClientRect().top + window.scrollY - 16, behavior: 'instant'}));
+  });
+}
+
+/* ---- screen 2: facts -------------------------------------------------------------------------------------------- */
+const GUESSED = {joined: 'written as one word', lay: 'an everyday name for it', spelling: 'a near spelling', similar: 'close in meaning'};
+
+/* A word of the question was not an exact graph name: the doctor asks which concept was meant before anything is looked up. */
+function askBack(event) {
+  $('searching').hidden = true;
+  const box = $('askback'), line = el('div', 'line'), b = el('div', 'bubble'), list = event.candidates || [];
+  const one = list.length === 1;
+  const sure = (event.concepts || []).map(c => c.name || c.words);
+  b.appendChild(el('p', null, one ? `I want to be sure I understood you. Did you mean ${list[0].name}?` : 'I want to be sure I understood you. Did you mean any of these?'));
+  if (one) b.appendChild(el('div', 'how', `You wrote “${list[0].words}”: ${GUESSED[list[0].method] || list[0].method}.`));
+  if (sure.length) b.appendChild(el('div', 'how', `Already clear from your question: ${sure.join(', ')}.`));
+  const picks = el('div', 'picks');
+  list.forEach(c => {
+    const p = el('button', 'pick'); p.type = 'button'; p.dataset.cui = c.cui;
+    p.setAttribute('aria-pressed', one ? 'true' : 'false');
+    p.append(el('b', null, c.name), el('small', null, `you wrote “${c.words}”: ${GUESSED[c.method] || c.method}`));
+    p.onclick = () => { p.setAttribute('aria-pressed', p.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); go.disabled = !picks.querySelector('[aria-pressed="true"]'); };
+    picks.appendChild(p);
+  });
+  if (!one) b.appendChild(picks);
+  const row = el('div', 'row');
+  const go = el('button', 'big', one ? 'Yes, that one' : 'Use what I picked'); go.type = 'button'; go.disabled = !one;
+  const none = el('button', 'plain', one ? 'No' : 'None of these'); none.type = 'button';
+  go.onclick = () => ask(asking, [...picks.querySelectorAll('[aria-pressed="true"]')].map(p => p.dataset.cui));
+  none.onclick = () => ask(asking, []);
+  row.append(go, none); b.appendChild(row);
+  b.appendChild(el('div', 'how', 'Nothing is looked up until you answer. A guessed word is never used without asking.'));
+  line.append(face(), b); box.appendChild(line);
+  $('facts-sub').textContent = 'A word of your question is not one the guideline graph knows exactly.';
+  go.focus({preventScroll: true});
+}
+
+function showFacts(event) {
+  $('searching').hidden = true;
+  const concepts = event.concepts || [];
+  concepts.forEach(c => {
+    const chip = el('span', 'concept', c.name || c.words);
+    chip.appendChild(el('small', null, c.method === 'name' ? `  from “${c.words}”` : `  from “${c.words}”, you confirmed it`));
+    $('concepts').appendChild(chip);
+  });
+  if (!concepts.length) $('concepts').appendChild(el('span', 'small', 'No word of the question matched a concept in the graph.'));
+  showFunnel(event.funnel, concepts);
+  showQueries(event.queries || []);
+  slotsByN = {};
+  (event.slots || []).forEach(s => { slotsByN[s.n] = s; });
+  drawGraph(event);
+  (event.slots || []).forEach(s => {
+    const row = el('div', 'fact'); row.id = 'fact-' + s.n;
+    row.appendChild(el('div', 'num', s.n));
+    const body = el('div');
+    body.appendChild(el('p', null, s.statement));
+    const tags = el('div', 'tags');
+    tags.appendChild(el('span', 'tag', s.kind));
+    if (s.kind !== 'definition') tags.appendChild(el('span', 'tag' + (s.grade ? ' grade' : ''), s.grade ? 'grade ' + s.grade : 'no grade given'));
+    if (s.caution) tags.appendChild(el('span', 'tag caution', '“may”: the caution must stay'));
+    body.appendChild(tags);
+    const meanings = Object.entries(s.abbreviations || {}).map(([a, full]) => full ? `${a} = ${full}` : `${a}: two meanings in the graph, kept as written`);
+    if (meanings.length) body.appendChild(el('div', 'small', 'Abbreviations, from the graph: ' + meanings.join('; ')));
+    body.appendChild(el('div', 'small', 'Source: ' + s.source));
+    row.appendChild(body); $('facts').appendChild(row);
+  });
+  const slots = event.slots || [], defs = slots.filter(s => s.kind === 'definition').length, facts = slots.length - defs;
+  const asked = event.definition_of;
+  $('facts-sub').textContent = asked
+    ? (slots.length ? `A “what is” question: the patient definition of ${asked.name || asked.words} from MedlinePlus (U.S. National Library of Medicine), in ${slots.length} part${slots.length > 1 ? 's' : ''}. They go to the writer, each with its source.`
+                    : `A “what is” question about ${asked.name || asked.words}, but the graph has no MedlinePlus definition of it.`)
+    : slots.length
+    ? `${facts} guideline facts kept, best first${defs ? `, plus ${defs} word definition${defs > 1 ? 's' : ''} from UMLS` : ''}. They go to the writer, each with its source.`
+    : 'The graph has nothing to pass on for this question.';
+}
+
+function showFunnel(f, concepts) {
+  if (!f) return;
+  const row = el('div', 'funnel');
+  const count = (n, name, why, cls) => { const d = el('div', 'count' + (cls ? ' ' + cls : '')); d.append(el('b', null, n ?? '–'), el('span', null, name), el('small', null, why)); return d; };
+  [count(f.claims_found, 'claims found', 'they name a concept of the question; English, professional guidelines only'),
+   count(f.statements, 'guideline sentences', 'the sentences these claims come from'),
+   count(f.on_topic, 'on topic', "they name the question's most specific concept"),
+   count(f.kept, 'facts kept', 'best first, at most 10', 'kept')]
+    .forEach((d, i) => { if (i) row.appendChild(el('span', 'arrow', '→')); row.appendChild(d); });
+  $('funnel').appendChild(row);
+  const cuts = el('ul', 'cuts');
+  const cut = (n, text) => { if (!n) return; const li = el('li'); li.append(el('b', null, '− ' + n), ' ' + text); cuts.appendChild(li); };
+  const top = Math.max(0, ...concepts.map(c => c.weight || 0)), name = c => `“${c.name || c.words}”`;
+  const common = concepts.filter(c => (c.weight || 0) < top / 2).map(name), specific = concepts.filter(c => (c.weight || 0) === top).map(name);
+  cut(f.statements - f.on_topic, common.length && specific.length
+    ? `left out as off topic: they only name ${common.join(', ')}, far more common in the guidelines than ${specific.join(', ')}`
+    : "left out as off topic: they only name a far more common concept than the question's most specific one");
+  cut(f.near_copies, 'left out as near-copies of a fact already kept');
+  cut(f.below_cut, 'not used: ranked below the 10th');
+  if (cuts.children.length) $('funnel').appendChild(cuts);
+}
+
+function showQueries(queries) {
+  $('queries').hidden = !queries.length;
+  queries.forEach(q => { $('query-list').appendChild(el('div', 'qname', q.name + (q.times > 1 ? `, sent ${q.times} times (the first is shown)` : ''))); $('query-list').appendChild(el('pre', null, q.text)); });
+}
+
+/* the retrieved subgraph: concepts -> claims -> facts -> guidelines, laid out in four columns */
+const SVGNS = 'http://www.w3.org/2000/svg';
+function svg(tag, attrs, text) {
+  const e = document.createElementNS(SVGNS, tag);
+  Object.entries(attrs || {}).forEach(([k, v]) => e.setAttribute(k, v));
+  if (text != null) e.textContent = text;
+  return e;
+}
+const short = (text, n) => text.length > n ? text.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : text;
+function drawGraph(event) {
+  const facts = (event.graph || []).filter(f => (f.claims || []).length);
+  $('graph-box').hidden = !facts.length;
+  walkStop();
+  const g = $('graph'); g.textContent = ''; g.classList.remove('focus');
+  if (!facts.length) return;
+  const asked = new Set((event.concepts || []).map(c => c.cui));
+  const concepts = new Map(), claims = [], sources = new Map(), edges = [];
+  const concept = (cui, name, link) => {
+    if (!concepts.has(cui)) concepts.set(cui, {id: 'k' + cui, label: name, asked: asked.has(cui), facts: new Set(), near: [], link});
+    return concepts.get(cui);
+  };
+  facts.forEach(f => {
+    const source = (slotsByN[f.n] || {}).source || '', [title, page] = source.split('; ');
+    if (!sources.has(title)) sources.set(title, {id: 's' + sources.size, label: title, facts: new Set(), link: f.guideline_link});
+    const s = sources.get(title); s.facts.add(f.n);
+    edges.push({from: 'f' + f.n, to: s.id, facts: [f.n]});
+    f.page = page || '';
+    f.claims.forEach((c, k) => {
+      const id = `c${f.n}-${k}`;
+      claims.push({id, label: nodeName(c), fact: f.n, link: c.link, card: c});
+      edges.push({from: id, to: 'f' + f.n, facts: [f.n]});
+      c.concepts.forEach(x => { const node = concept(x.cui, x.name, x.link); node.facts.add(f.n); node.near.push(id); edges.push({from: node.id, to: id, facts: [f.n]}); });
+    });
+    (f.paths || []).concat(f.member_paths || []).forEach(path => path.slice(1).forEach((x, i) => {   // member: class -> its drug
+      const a = concept(path[i].cui, path[i].name, path[i].link), b = concept(x.cui, x.name, x.link);
+      a.facts.add(f.n); b.facts.add(f.n);
+      edges.push({from: a.id, to: b.id, facts: [f.n], broader: true});
+    }));
+  });
+  // rows: facts in rank order, claims under their fact, concepts and guidelines next to what they link to
+  const ROW = 46, TOP = 44, n = Math.max(facts.length, claims.length, concepts.size, sources.size), H = TOP + n * ROW + 10;
+  const place = (list, x) => list.forEach((node, i) => { node.x = x; node.y = TOP + (i + 0.5) * (n * ROW / list.length); });
+  const factNodes = facts.map(f => ({id: 'f' + f.n, label: String(f.n), page: f.page, facts: new Set([f.n]), link: f.link}));
+  place(factNodes, 640);
+  place(claims, 400);
+  const yOf = id => (claims.find(c => c.id === id) || {}).y;
+  const conceptList = [...concepts.values()];
+  conceptList.forEach(c => { const ys = c.near.map(yOf).filter(y => y != null); c.order = ys.length ? ys.reduce((a, b) => a + b) / ys.length : 1e6; });
+  conceptList.sort((a, b) => a.order - b.order || (b.asked - a.asked));
+  place(conceptList, 130);
+  const sourceList = [...sources.values()];
+  sourceList.forEach(s => { const ys = [...s.facts].map(n => factNodes.find(f => f.id === 'f' + n).y); s.order = ys.reduce((a, b) => a + b) / ys.length; });
+  sourceList.sort((a, b) => a.order - b.order);
+  place(sourceList, 862);
+  const all = new Map([...conceptList, ...claims.map(c => ({...c, facts: new Set([c.fact])})), ...factNodes, ...sourceList].map(x => [x.id, x]));
+  claims.forEach(c => { all.get(c.id).x = c.x; all.get(c.id).y = c.y; });
+  g.setAttribute('viewBox', `-70 0 1070 ${H}`);   // room on the left for the dashed "broader" loops
+  [['Concepts', 130], ['Claims and advice from the sentence', 400], ['Facts kept', 640], ['Guideline', 862]]
+    .forEach(([t, x]) => g.appendChild(svg('text', {x, y: 22, 'text-anchor': 'middle', class: 'col'}, t)));
+  // widths, so the lines meet the edges of the bubbles
+  const width = node => node.id[0] === 'f' ? 32 : Math.min({c: 240, k: 220, s: 236}[node.id[0]], 22 + short(node.label, {s: 30, c: 34}[node.id[0]] || 28).length * (node.id[0] === 'c' ? 6.6 : 7.3));
+  all.forEach(node => { node.w = width(node); });
+  const layer = svg('g'); g.appendChild(layer);
+  edges.forEach(e => {
+    const a = all.get(e.from), b = all.get(e.to);
+    let d;
+    if (e.broader) {   // both in the concept column: a dashed loop on the left
+      const x = a.x - a.w / 2, bend = Math.min(90, 30 + Math.abs(b.y - a.y) / 3);
+      d = `M${x} ${a.y} C${x - bend} ${a.y}, ${b.x - b.w / 2 - bend} ${b.y}, ${b.x - b.w / 2} ${b.y}`;
+    } else {
+      const x1 = a.x + a.w / 2, x2 = b.x - b.w / 2, mid = (x2 - x1) / 2;
+      d = `M${x1} ${a.y} C${x1 + mid} ${a.y}, ${x2 - mid} ${b.y}, ${x2} ${b.y}`;
+    }
+    layer.appendChild(svg('path', {d, class: 'edge' + (e.broader ? ' broader' : ''), 'data-facts': e.facts.join(' '), 'data-from': e.from, 'data-to': e.to}));
+  });
+  all.forEach(node => {
+    const kind = {k: 'concept', c: 'claim', f: 'fnode', s: 'source'}[node.id[0]];
+    const grp = svg('g', {class: `node ${kind}${node.asked ? ' asked' : ''}`, 'data-facts': [...node.facts].join(' '), 'data-id': node.id, transform: `translate(${node.x} ${node.y})`});
+    const full = kind === 'fnode' ? `Fact ${node.label}` : node.label;
+    if (!(kind === 'claim' && node.card)) grp.appendChild(svg('title', {}, full));   // claims and advice get the card instead
+    if (kind === 'fnode') {
+      grp.appendChild(svg('circle', {r: 16}));
+      grp.appendChild(svg('text', {class: 'label', 'text-anchor': 'middle', y: 5}, node.label));
+      if (node.page) grp.appendChild(svg('text', {class: 'page', x: 22, y: 4}, node.page));
+      grp.setAttribute('tabindex', '0'); grp.setAttribute('role', 'button'); grp.setAttribute('aria-label', `Fact ${node.label}: show its card`);
+    } else {
+      const h = kind === 'claim' ? 26 : 30;
+      grp.appendChild(svg('rect', {x: -node.w / 2, y: -h / 2, width: node.w, height: h, rx: h / 2}));
+      grp.appendChild(svg('text', {class: 'label', 'text-anchor': 'middle', y: 5}, short(node.label.charAt(0).toUpperCase() + node.label.slice(1), {source: 30, claim: 34}[kind] || 28)));
+    }
+    if (kind === 'claim' && node.card) {   // PREVIEW: point at it, or tab to it, to read it in plain words
+      grp.setAttribute('tabindex', '0'); grp.setAttribute('aria-label', full + '. Read it in plain words.');
+      const show = () => showCard(grp, node.card), hide = () => { $('node-card').hidden = true; };
+      grp.addEventListener('mouseenter', show); grp.addEventListener('focus', show);
+      grp.addEventListener('mouseleave', hide); grp.addEventListener('blur', hide);
+    }
+    if (node.link) {   // the real node in GraphDB's Visual graph (a new tab; GraphDB must be open)
+      const a = svg('a', {href: node.link, target: '_blank', rel: 'noopener', class: 'gdb', 'aria-label': `Open “${full}” in GraphDB`});
+      const [x, y] = kind === 'fnode' ? [13, -15] : [node.w / 2 - 4, kind === 'claim' ? -13 : -15];   // top-right corner
+      a.appendChild(svg('title', {}, 'Open in GraphDB'));
+      a.appendChild(svg('circle', {cx: x, cy: y, r: 9}));
+      a.appendChild(svg('text', {x, y: y + 4, 'text-anchor': 'middle'}, '↗'));
+      a.addEventListener('click', e => e.stopPropagation());   // a fact's own click still jumps to its card
+      grp.appendChild(a);
+    }
+    g.appendChild(grp);
+  });
+  // point at a node: its facts' paths light up; click a fact: jump to its card
+  const light = facts => {
+    if (walk.on) return;   // the walk sets its own highlights
+    g.classList.toggle('focus', !!facts);
+    g.querySelectorAll('[data-facts]').forEach(e => e.classList.toggle('hot', !!facts && e.dataset.facts.split(' ').some(f => facts.includes(f))));
+  };
+  g.querySelectorAll('.node').forEach(node => {
+    const facts = node.dataset.facts.split(' ');
+    node.addEventListener('mouseenter', () => light(facts));
+    node.addEventListener('mouseleave', () => light(null));
+    node.addEventListener('focus', () => light(facts));
+    node.addEventListener('blur', () => light(null));
+  });
+  const open = node => {
+    const card = $('fact-' + node.querySelector('.label').textContent);
+    if (!card) return;
+    card.scrollIntoView({behavior: STILL ? 'auto' : 'smooth', block: 'center'});
+    card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash');
+  };
+  g.querySelectorAll('.fnode').forEach(node => {
+    node.addEventListener('click', () => open(node));
+    node.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(node); } });
+  });
+  walkSetup(event, facts);
+}
+
+/* PREVIEW (8771 only): the walk. It replays, for one fact, the path the fixed queries followed: the question's concept,
+   the claims (Query A) and do / avoid readings (Query B) that name it, the guideline sentence, and its guideline and page.
+   It only reads what the page already received; nothing is asked of the graph or of a model. */
+const walk = {on: false, steps: [], i: -1, timer: null, event: null, facts: [], viewBox: null};
+const A_PRED = {treatment: 'treatmentConcept', condition: 'conditionConcept', outcome: 'outcomeConcept', medication: 'secondMedication'};
+const B_PRED = {target: 'hasTarget', population: 'hasPopulation', condition: 'hasCondition', outcome: 'hasOutcome', exception: 'hasException'};
+const isClaim = c => /claim$/i.test(c.claim);   // Query A gives claim types ("treatment claim"); Query B gives advice ("do administer")
+
+/* PREVIEW (8771 only): plain names for the middle column. The graph stores a label for each claim ("X treats Y") and each
+   advice ("recommend: MRAs, beta-blockers, SGLT2 inhibitors"); Part 1 now passes it on. Without it, the old name stays. */
+const VERB = {ADMINISTER: 'giving', PERFORM: 'doing', INITIATE: 'starting', ASSESS: 'checking', COUNSEL: 'advising on',
+              REFER: 'referring to', ADD: 'adding', MONITOR: 'monitoring', DISCONTINUE: 'stopping', SCHEDULE: 'planning',
+              CONTINUE: 'continuing', SWITCH: 'switching to', INCREASE: 'increasing', DECREASE: 'lowering', DOCUMENT: 'recording',
+              TITRATE: 'adjusting the dose of'};
+const STRENGTH = {MANDATORY: 'must do', ADVISORY: 'should be considered', PERMISSIVE: 'may be considered', UNCLEAR: 'not clear'};
+function adviceText(c) { return c.label ? c.label.replace(/^(\w+):\s*/, '$1 ') : c.claim; }
+function nodeName(c) {
+  if (isClaim(c)) return c.said || c.label ? 'Claim: ' + (c.said || c.label) : c.claim;
+  return c.label ? 'Advice: ' + adviceText(c) : c.claim;
+}
+function cardOf(c) {   // [heading, [[lead, words]...]]
+  if (isClaim(c)) return ['A claim the model read in this sentence (Query A finds these)',
+    [['In the guideline’s words', c.said || ''], ['In the graph’s concepts', c.label || c.claim]].filter(([, w]) => w)];
+  const [advice, ...op] = c.claim.split(' '), verb = VERB[op.join(' ').toUpperCase()] || '';
+  const words = c.words || {};
+  if (!c.words) (c.concepts || []).forEach(x => { (words[x.role] = words[x.role] || []).push(x.name); });
+  const list = role => (words[role] || []).join(', ');
+  const lead = advice === 'avoid' ? 'The guideline advises avoiding' : advice === 'keep' ? 'The guideline advises keeping'
+    : 'The guideline recommends' + (verb ? ' ' + verb : '');
+  return ['Advice in this sentence (Query B finds these)', [[lead, list('target') || '(no words for what)'],
+    ['For whom', list('population')], ['When', list('condition')], ['To reach', list('outcome')], ['Except', list('exception')],
+    ['Strength', c.strength ? (STRENGTH[c.strength] || c.strength) + (c.trigger ? ` (“${c.trigger}”)` : '') : '']]
+    .filter(([, w]) => w)];
+}
+function showCard(grp, c) {
+  const card = $('node-card'), [head, lines] = cardOf(c);
+  card.textContent = '';
+  card.appendChild(el('strong', null, head));
+  lines.forEach(([lead, words]) => {
+    const p = el('p');
+    if (lead) { p.appendChild(el('b', null, lead + (lead.startsWith('The guideline') ? ' ' : ': '))); }
+    p.appendChild(document.createTextNode(words));
+    card.appendChild(p);
+  });
+  card.hidden = false;
+  const box = $('graph-box').getBoundingClientRect(), r = grp.getBoundingClientRect();
+  card.style.left = Math.max(12, Math.min(r.left - box.left, box.width - card.offsetWidth - 12)) + 'px';
+  card.style.top = (r.bottom - box.top + 8) + 'px';
+}
+
+function walkSetup(event, facts) {
+  walk.event = event; walk.facts = facts;
+  const pick = $('walk-fact'); pick.textContent = '';
+  const asked = new Set((event.concepts || []).map(c => c.cui));
+  const names = f => (f.claims || []).flatMap(c => c.concepts.filter(x => asked.has(x.cui)).map(() => isClaim(c) ? 'A' : 'B'));
+  facts.forEach(f => {
+    const option = el('option', null, `Fact ${f.n}: ${short((slotsByN[f.n] || {}).statement || '', 64)}`);
+    option.value = f.n; pick.appendChild(option);
+  });
+  // start with a fact the question reaches through both queries, else through either, else the first
+  const both = facts.find(f => names(f).includes('A') && names(f).includes('B')), any = facts.find(f => names(f).length);
+  pick.value = String((both || any || facts[0] || {}).n || '');
+}
+
+function walkSteps(n) {
+  const event = walk.event, f = walk.facts.find(x => String(x.n) === String(n));
+  if (!f) return [];
+  const s = slotsByN[f.n] || {}, asked = new Map((event.concepts || []).map(c => [c.cui, c]));
+  const claims = (f.claims || []).map((c, k) => ({...c, id: `c${f.n}-${k}`}));
+  const members = f.member_paths || [], paths = f.paths || [];
+  const entry = new Set([...asked.keys(), ...paths.concat(members).map(p => p[p.length - 1].cui)]);
+  const role = (x, table) => `${x.name} as its ${x.role} (dl:${table[x.role] || x.role})`;
+  const steps = [];
+  const broader = paths.flatMap(p => p.slice(1).map((x, i) => ({from: 'k' + p[i].cui, to: 'k' + x.cui, label: 'broader'})));
+  const drugs = members.map(p => ({from: 'k' + p[0].cui, to: 'k' + p[1].cui, label: 'has drug'}));
+  const here = [...asked.values()].filter(c => claims.some(k => k.concepts.some(x => x.cui === c.cui))
+    || paths.concat(members).some(p => p[0].cui === c.cui));
+  steps.push({title: "The question's keywords", nodes: [...here.map(c => 'k' + c.cui), ...paths.concat(members).flat().map(x => 'k' + x.cui)],
+    edges: broader.concat(drugs),
+    text: here.map(c => `Your words “${c.words}” match the graph concept “${c.name}” (${c.cui}).`).join(' ')
+      + (broader.length ? ' This fact was reached through a broader concept (dl:broader, the dashed line).' : '')
+      + (drugs.length ? ` It is a drug class, so the queries also search its drugs: ${members.map(p => p[1].name).join(', ')}`
+        + ' (dl:broader read backwards: each drug points to its class, the dashed line).' : '')
+      + ' The fixed queries start from these concept nodes.'});
+  const A = claims.filter(c => isClaim(c) && c.concepts.some(x => entry.has(x.cui)));
+  if (A.length) steps.push({title: 'Query A: claims that name the concept', nodes: [...A.map(c => c.id), ...A.flatMap(c => c.concepts.map(x => 'k' + x.cui))],
+    edges: A.flatMap(c => c.concepts.map(x => ({from: 'k' + x.cui, to: c.id, label: A_PRED[x.role] || x.role}))),
+    text: 'Query A asks the graph for claims (treats, prevents, side effect, interaction, outcome) that name the concept. '
+      + A.map(c => `It finds the claim “${c.said || c.label || c.claim}”, with ${c.concepts.map(x => role(x, A_PRED)).join(' and ')}.`).join(' ')});
+  const B = claims.filter(c => !isClaim(c) && c.concepts.some(x => entry.has(x.cui)));
+  if (B.length) steps.push({title: 'Query B: do / avoid readings', nodes: [...B.map(c => c.id), ...B.flatMap(c => c.concepts.map(x => 'k' + x.cui))],
+    edges: B.flatMap(c => c.concepts.map(x => ({from: 'k' + x.cui, to: c.id, label: B_PRED[x.role] || x.role}))),
+    text: 'Query B asks for do / avoid readings: what the sentence advises, for whom, under which condition. Each part is a phrase of '
+      + 'the sentence whose head concept (dl:headConcept) is a graph concept. '
+      + B.map(c => {
+        const mine = c.concepts.filter(x => entry.has(x.cui)), more = c.concepts.length - mine.length;
+        return `It finds the advice “${adviceText(c)}”, with ${mine.map(x => role(x, B_PRED)).join(' and ')}${more ? `, plus ${more} more part${more > 1 ? 's' : ''} of the sentence` : ''}.`;
+      }).join(' ')});
+  const lit = [...A, ...B];
+  // 1 Dec 2026: a claim reaches its sentence by dl:claimInStatement, a recommendation reading by dl:readingInStatement
+  const linkOf = c => isClaim(c) ? 'claimInStatement' : 'readingInStatement';
+  steps.push({title: 'The guideline sentence', nodes: ['f' + f.n], edges: lit.map(c => ({from: c.id, to: 'f' + f.n, label: linkOf(c)})),
+    text: `${lit.length > 1 ? 'They all point' : 'It points'} to one guideline sentence (${[...new Set(lit.map(c => 'dl:' + linkOf(c)))].join(', ')}), fact ${f.n}: “${s.statement || ''}”`
+      + (s.kind ? ` The graph marks it as ${/^[aeiou]/i.test(s.kind) ? 'an' : 'a'} ${s.kind}.` : '')});
+  const toSource = $('graph').querySelector(`.edge[data-from="f${f.n}"]`), source = toSource ? toSource.dataset.to : null;
+  const [title, page] = (s.source || '').split('; '), fun = event.funnel || {};
+  steps.push({title: 'Guideline and page', nodes: source ? [source] : [], edges: source ? [{from: 'f' + f.n, to: source, label: 'inGuideline, onPage'}] : [],
+    text: `The sentence is stored with its guideline (dl:inGuideline) and page (dl:onPage): ${title || 'no guideline name'}${page ? ', ' + page : ''}`
+      + `${s.grade ? '. Grade: ' + s.grade : ''}.`
+      + (fun.statements ? ` For this question the queries reached ${fun.statements} sentences; this is one of the ${fun.kept} kept for the script.` : '')});
+  return steps;
+}
+
+function walkShow(i) {
+  const g = $('graph'), steps = walk.steps;
+  walk.i = i;
+  g.querySelectorAll('.hot, .now').forEach(e => e.classList.remove('hot', 'now'));
+  g.querySelectorAll('.plabels').forEach(e => e.remove());
+  const labels = svg('g', {class: 'plabels'});
+  steps.slice(0, i + 1).forEach((step, j) => {
+    step.nodes.forEach(id => { const node = g.querySelector(`.node[data-id="${id}"]`); if (node) node.classList.add('hot', ...(j === i ? ['now'] : [])); });
+    const joined = new Map();   // one label per line, even when a concept has two roles on it
+    step.edges.forEach(e => { const k = e.from + '|' + e.to; joined.set(k, [...new Set([...(joined.get(k) || []), e.label])]); });
+    joined.forEach((names, k) => {
+      const [from, to] = k.split('|'), path = g.querySelector(`.edge[data-from="${from}"][data-to="${to}"]`);
+      if (!path) return;
+      path.classList.add('hot');
+      if (j === i) { path.classList.add('now'); drawIn(path); }
+      const point = path.getPointAtLength(path.getTotalLength() * 0.3);   // near the start, where the lines are still apart
+      labels.appendChild(svg('text', {class: 'plabel' + (j === i ? ' now' : ''), x: point.x, y: point.y - 7, 'text-anchor': 'middle'}, names.join(', ')));
+    });
+  });
+  g.appendChild(labels);
+  const caption = $('walk-caption'), step = steps[i];
+  caption.textContent = '';
+  caption.appendChild(el('strong', null, `Step ${i + 1} of ${steps.length}: ${step.title}`));
+  caption.appendChild(el('p', null, step.text));
+  $('walk-back').disabled = i === 0;
+  $('walk-next').disabled = i === steps.length - 1;
+  $('walk-play').textContent = walk.timer ? 'Pause' : (i === steps.length - 1 ? 'Replay' : 'Play');
+}
+
+function drawIn(path) {   // the line draws itself from the concept side
+  if (STILL) return;
+  const length = path.getTotalLength();
+  path.style.transition = 'none'; path.style.strokeDasharray = length; path.style.strokeDashoffset = length;
+  path.getBoundingClientRect();
+  path.style.transition = 'stroke-dashoffset .9s ease';
+  path.style.strokeDashoffset = 0;
+  setTimeout(() => { path.style.transition = ''; path.style.strokeDasharray = ''; path.style.strokeDashoffset = ''; }, 950);
+}
+
+function walkPlay() {
+  if (walk.i >= walk.steps.length - 1) walkShow(0);
+  clearInterval(walk.timer);
+  walk.timer = setInterval(() => { if (walk.i < walk.steps.length - 1) walkShow(walk.i + 1); else walkPause(); }, 4000);
+  $('walk-play').textContent = 'Pause';
+}
+
+function walkPause() {
+  clearInterval(walk.timer); walk.timer = null;
+  if (walk.on) $('walk-play').textContent = walk.i === walk.steps.length - 1 ? 'Replay' : 'Play';
+}
+
+function walkStart() {
+  walk.steps = walkSteps($('walk-fact').value);
+  if (!walk.steps.length) return;
+  walkPause();
+  walk.on = true;
+  const g = $('graph');
+  g.classList.add('focus');
+  // show only as much of the drawing as the walk needs (from the column titles down to its lowest node), so it fits a screen
+  if (walk.viewBox == null) walk.viewBox = g.getAttribute('viewBox');
+  const [x0, , w0, h0] = walk.viewBox.split(' ').map(Number);
+  const ys = [...new Set(walk.steps.flatMap(s => s.nodes))].map(id => g.querySelector(`.node[data-id="${id}"]`))
+    .filter(Boolean).map(n => n.transform.baseVal.consolidate().matrix.f);
+  g.setAttribute('viewBox', `${x0} 0 ${w0} ${Math.min(h0, Math.max(...ys) + 40)}`);
+  $('walk-controls').hidden = false; $('walk-caption').hidden = false; $('graph-box').classList.add('walking');
+  $('walk-start').textContent = 'Close the walk';
+  $('walk-start').scrollIntoView({behavior: STILL ? 'auto' : 'smooth', block: 'start'});
+  walkShow(0);
+  if (!STILL) walkPlay();   // with reduced motion the steps move only on Next
+}
+
+function walkStop() {
+  clearInterval(walk.timer); walk.timer = null; walk.on = false; walk.i = -1;
+  const g = $('graph');
+  if (walk.viewBox != null) { g.setAttribute('viewBox', walk.viewBox); walk.viewBox = null; }
+  g.classList.remove('focus');
+  g.querySelectorAll('.hot, .now').forEach(e => e.classList.remove('hot', 'now'));
+  g.querySelectorAll('.plabels').forEach(e => e.remove());
+  $('walk-controls').hidden = true; $('walk-caption').hidden = true; $('graph-box').classList.remove('walking');
+  $('walk-start').textContent = 'Show the walk';
+}
+
+function nothingBox(target, record) {
+  const p1 = record.part1 || {}, facts = p1.facts || [], lines = record.lines || [], skipped = record.skipped || [];
+  const names = (p1.concepts || []).map(c => c.name || c.words);
+  const box = el('div', 'nothing');
+  box.appendChild(el('h3', null, 'No video for this question'));
+  const ul = el('ul'), add = t => ul.appendChild(el('li', null, t));
+  if (record.status === 'no_definition') add(record.why);
+  else if (!names.length) add("None of the question's words matched a concept in the knowledge graph.");
+  else if (!facts.length) add(`The graph knows ${names.join(', ')}, but has no claim or recommendation about it in English professional guidelines.`);
+  else {
+    add(`The graph returned ${facts.length} facts about ${names.join(', ')}.`);
+    if (record.status === 'no_script') add(record.why);
+    else if (!lines.length) add('The writer used none of them, because none answers this question.' + (skipped.length ? ' For example: ' + skipped.slice(0, 2).map(s => `“${s.why}”`).join(' ') : ''));
+    else add(`${lines.filter(l => l.status === 'dropped').length} of ${lines.length} lines failed the checks twice and were removed, so no checked medical line is left.`);
+  }
+  add('The pipeline never falls back on the model\'s own knowledge: if the guidelines do not answer, it says nothing medical instead of guessing.');
+  box.appendChild(ul);
+  $(target).textContent = ''; $(target).appendChild(box);
+}
+
+/* ---- screen 3: checked lines ------------------------------------------------------------------------------------ */
+const STAMPS = {kept: ['ok', '✓ matches'], rewritten: ['ok', '✓ after a rewrite'], dropped: ['no', '✗ removed'], failed: ['no', '↻ rewriting'], pending: ['wait', 'checking']};
+function how(line) {
+  const v = line.verdict || {};
+  if (!line.status || line.status === 'pending') return null;
+  if (v.decided_by === 'code check') return el('div', 'how bad', 'Code check: ' + v.why);
+  const ok = ['kept', 'rewritten'].includes(line.status);
+  return el('div', 'how' + (ok ? '' : ' bad'), 'Judge: ' + (v.plain || v.why || v.reason || (v.verdict || '').toLowerCase()));
+}
+/* every change to a line, with the plain reason code wrote for it (graph_script: plain words, rewrite, removal) */
+const CHANGE = {'plain words': 'Simpler words for patients', 'spelled out': 'Short forms spelled out',
+                rewritten: 'Rewritten after the check', removed: 'Removed'};
+function changeList(line) {
+  const list = line.changes || [];
+  if (!list.length) return null;
+  const ol = el('ol', 'changes');
+  for (const c of list) {
+    const li = el('li');
+    li.append(el('b', null, (CHANGE[c.step] || c.step) + ': '), document.createTextNode(c.why || ''));
+    if (c.before) li.append(el('span', 'was', `Before: “${c.before}”`));
+    ol.append(li);
+  }
+  return ol;
+}
+function lineCard(line) {
+  let card = cards[line.slot];
+  if (!card) {
+    card = el('div', 'line'); cards[line.slot] = card;
+    if (closingCard) $('lines').insertBefore(card, closingCard); else $('lines').appendChild(card);
+  }
+  const status = line.status || 'pending', [kind, label] = STAMPS[status] || STAMPS.pending;
+  card.className = 'line ' + status; card.textContent = '';
+  card.appendChild(face());
+  const b = el('div', 'bubble');
+  b.appendChild(el('span', 'stamp ' + kind, label));
+  if (line.first_try && !line.changes) b.appendChild(el('p', 'first', line.first_try.narration));
+  b.appendChild(el('p', null, line.narration));
+  const h = how(line); if (h) b.appendChild(h);
+  const ch = changeList(line); if (ch) b.appendChild(ch);
+  if (line.on_screen_text) b.appendChild(el('div', 'how', 'Heading on screen: ' + line.on_screen_text + (line.screen_check && line.screen_check !== 'ok' ? ` (left out: ${line.screen_check})` : '')));
+  const fact = slotsByN[line.slot];
+  if (fact) { const d = el('details'); d.appendChild(el('summary', null, `From fact ${line.slot}: ${fact.source}`)); d.appendChild(el('q', null, fact.statement)); b.appendChild(d); }
+  card.appendChild(b);
+}
+function fixedLine(part, result) {
+  const card = el('div', 'line fixed');
+  card.appendChild(face());
+  const b = el('div', 'bubble');
+  b.appendChild(el('span', 'stamp fixed', 'fixed words'));
+  b.appendChild(el('p', null, result.sentence));
+  b.appendChild(el('div', 'how', part === 'opening' ? 'Written by code, so it holds no medical claim.' : 'Picked by code to fit the question; no medical claim.'));
+  card.appendChild(b);
+  if (part === 'opening') $('lines').prepend(card); else { $('lines').appendChild(card); closingCard = card; }
+}
+
+function finish(record) {
+  $('searching').hidden = true; $('writing').hidden = true;
+  if (record.status === 'ask_back' || record.status === 'emergency') return;   // the bubble or the 112 banner says it all
+  if (!['done', 'no_facts', 'no_script', 'no_definition'].includes(record.status)) { showError(record.why || record.status); return; }
+  (record.lines || []).forEach(lineCard);
+  if (closingCard && record.closing_kind) closingCard.querySelector('.how').textContent = `Picked by code for a “${record.closing_kind}” question; no medical claim.`;
+  const skipped = record.skipped || [];
+  $('left-out').hidden = !skipped.length;
+  skipped.forEach(s => $('left-out-list').appendChild(el('li', null, `Fact ${s.fact}: ${s.why}`)));
+  const prompt = record.video_prompt;
+  if (!prompt) {
+    const where = (record.part1 || {}).facts && record.part1.facts.length ? 'nothing-2' : 'nothing-1';
+    nothingBox(where, record);
+    if (where === 'nothing-2') reach(2);
+  } else {
+    $('prompt-box').hidden = false; $('prompt').textContent = prompt;
+    const t = $('sources'), h = el('tr');
+    ['Scene', 'Spoken line', 'Guideline sentence', 'Source'].forEach(x => h.appendChild(el('th', null, x))); t.appendChild(h);
+    (record.sources || []).forEach(s => { const r = el('tr'); [s.scene, s.line, s.statement, [s.kind, s.grade, s.source].filter(Boolean).join(', ')].forEach(x => r.appendChild(el('td', null, x))); t.appendChild(r); });
+  }
+  const p1 = record.part1 || {}, lines = record.lines || [], tok = record.tokens || {};
+  const n = st => lines.filter(l => l.status === st).length;
+  $('summary').textContent = `${n('kept') + n('rewritten')} lines kept (${n('rewritten')} after a rewrite), ${n('dropped')} removed. ` +
+    `${record.seconds ?? '–'} s. Groq tokens: writer ${tok.writer ?? 0}, judge ${tok.judge ?? 0} (0 means the answer came from saved calls).`;
+}
+$('copy').onclick = () => navigator.clipboard.writeText($('prompt').textContent);
+
+/* ---- screen 4: the scenes --------------------------------------------------------------------------------------- */
+function picture(s) {
+  const prop = s.prop && s.prop !== 'none' ? {name: s.prop, at: s.doctor === 'holds up the prop' ? 'doctor-hand' : 'desk'} : null;
+  const shot = s.shot === 'close-up on prop' && !prop ? 'medium' : s.shot;
+  try { return KIT.scene({doctor: s.doctor, patient: s.patient, prop, shot}); }
+  catch (error) { return KIT.scene({doctor: 'explains', patient: 'listens', shot: 'medium'}); }
+}
+function showBoard(event) {
+  recordName = event.record;
+  const problems = event.problems || [];
+  $('board-problems').hidden = !problems.length;
+  $('board-problems').textContent = problems.length ? 'The storyboard breaks a rule, so no video can be made: ' + problems.join('; ') : '';
+  $('make').disabled = !!problems.length;
+  event.segments.forEach((s, i) => {
+    const p = el('article', 'panel ' + s.speaker);
+    const pic = el('div', 'pic'); pic.innerHTML = picture(s); pic.appendChild(el('span', 'n', i + 1)); p.appendChild(pic);
+    p.appendChild(el('div', 'words' + (s.id === 'label' ? ' notice' : ''), s.text));
+    const meta = el('div', 'meta');
+    [s.shot, 'doctor ' + s.doctor, 'patient ' + s.patient].forEach(x => meta.appendChild(el('span', null, x)));
+    if (s.prop && s.prop !== 'none') meta.appendChild(el('span', 'obj', s.prop));
+    p.appendChild(meta);
+    $('strip').appendChild(p);
+  });
+  clearTimeout(autoNext);
+  autoNext = setTimeout(() => hops.then(() => reach(3, viewing === 2)), 500);   // the script is done: on to the scenes
+}
+
+/* ---- screen 5: the video ---------------------------------------------------------------------------------------- */
+function videoSteps(n, failed) {
+  const ol = $('vsteps'); ol.textContent = '';
+  VSTEPS.forEach((name, i) => {
+    const li = el('li', i + 1 < n ? 'done' : i + 1 === n ? (failed ? 'fail' : 'active') : '');
+    li.append(el('b', null, i + 1 < n ? '✓' : failed && i + 1 === n ? '✗' : i + 1), name); ol.appendChild(li);
+  });
+}
+async function makeVideo() {
+  if (!recordName) return;
+  clearTimeout(autoNext);
+  const mine = ++videoRun;
+  $('make').disabled = true; $('again').hidden = true; $('vresult').textContent = '';
+  $('video-sub').textContent = 'Making the video. Every check must pass before you see it.';
+  videoSteps(1);
+  reach(4, true, false);   // you asked for it: no waiting
+  let answer;
+  try {
+    const response = await fetch('/video', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({record: recordName})});
+    answer = await response.json();
+    if (answer.busy) { videoBusy(answer.error); return; }
+    if (!response.ok) throw new Error(answer.error);
+  } catch (error) { videoDone({status: 'TOOL_ERROR', why: error.message}); return; }
+  let next = 0, step = 1;
+  const poll = async () => {
+    if (mine !== videoRun) return;
+    const job = await (await fetch(`/video-job/${answer.id}?since=${next}`)).json();
+    if (mine !== videoRun) return;
+    $('vtime').textContent = `Running for ${job.seconds} s`;
+    job.events.forEach(e => { if (e.step === 'progress') { step = e.n; videoSteps(step); } else if (e.step === 'finished') { videoDone(e, step); $('vtime').textContent = `Took ${job.seconds} s`; } });
+    next = job.next;
+    if (!job.done) setTimeout(poll, 1000);
+  };
+  poll();
+}
+function videoBusy(message) {   // not a failed check: the page makes one video at a time
+  $('vsteps').textContent = '';
+  $('video-sub').textContent = 'Waiting for the other video to finish.';
+  $('vresult').textContent = '';
+  $('vresult').appendChild(el('div', 'nothing', message));
+  $('make').disabled = false; $('again').hidden = false; $('again').textContent = 'Try again';
+}
+function videoDone(event, step = 1) {
+  $('again').textContent = 'Make it again';
+  const box = $('vresult'); box.textContent = '';
+  const checks = Object.entries(event.checks || {}).map(([k, v]) => `${CHECKS[k] || k}: ${v === 'PASS' ? 'passed' : v}`).join(', ');
+  if (event.status === 'PASS') {
+    videoSteps(7);
+    $('video-sub').textContent = 'Every check passed.';
+    const film = el('div', 'film');
+    film.appendChild(el('div', 'notice', 'Automatic answer, not yet reviewed by a person'));
+    const tv = el('div', 'tv'), v = el('video'); v.controls = true; v.preload = 'metadata'; v.src = event.video + '?t=' + Date.now();
+    tv.appendChild(v); film.appendChild(tv);
+    film.appendChild(el('p', 'passed', `${(event.seconds || 0).toFixed(1)} seconds. Checked: ${checks}.`));
+    box.appendChild(film);
+    if ((event.reviewer || []).length) {
+      const r = el('div', 'review'); r.appendChild(el('b', null, 'For the person who reviews this video (not shown in the video)'));
+      const ul = el('ul');
+      event.reviewer.forEach(s => ul.appendChild(el('li', null, `Line ${s.scene}: ${[s.warning, s.readable_name_missing ? 'no readable source name yet' : ''].filter(Boolean).join('; ')} (${s.source})`)));
+      r.appendChild(ul); box.appendChild(r);
+    }
+  } else {
+    videoSteps(step, true);
+    $('video-sub').textContent = 'The video was stopped, so no video was made.';
+    box.appendChild(el('div', 'alert', `${event.status === 'CONTENT_FAIL' ? 'Wrong content' : 'A check could not run'}: ${event.why}.` + (checks ? ` Checks: ${checks}.` : '')));
+  }
+  $('make').disabled = false; $('again').hidden = false;
+}
+$('make').onclick = makeVideo;
+$('again').onclick = makeVideo;
+$('new-question').onclick = () => { show(0); $('q').focus(); window.scrollTo({top: 0}); };
+$('walk-start').onclick = () => walk.on ? walkStop() : walkStart();
+$('walk-back').onclick = () => { walkPause(); if (walk.i > 0) walkShow(walk.i - 1); };
+$('walk-next').onclick = () => { walkPause(); if (walk.i < walk.steps.length - 1) walkShow(walk.i + 1); };
+$('walk-play').onclick = () => walk.timer ? walkPause() : walkPlay();
+$('walk-fact').onchange = () => { if (walk.on) walkStart(); };
+
+drawStations();
+</script>
+</body>
+</html>

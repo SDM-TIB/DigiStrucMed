@@ -1,0 +1,1352 @@
+@prefix dl: <http://digistructmed.org/digilearn/terms/> .
+@prefix ex: <http://digistructmed.org/ontology/> .
+@prefix june: <http://digistrucmed.org/guidline#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# The DigiLearn guideline graph ontology, version 2 (2026-11-12): our own, independent of the group's ontology. It holds what
+# the guidelines say (statements, recommendations, grades), the medical concepts they name (from UMLS, typed by UMLS semantic
+# type), what UMLS itself knows about them (definitions, hierarchy, may treat, contraindications), what a model read in each
+# statement (claims, recommendation readings, doses, patient groups), and where every piece comes from (guideline, page, model run).
+# Every class and property says in dl:explanation what it is and in dl:comesFrom where its data comes from; classes say in
+# dl:idPattern how the ID of their nodes is built. skos:closeMatch links to Steffan's ontology (ex:) and the June 2026
+# guideline ontology (june:), so the graphs can be joined, but nothing here depends on them.
+
+###  http://digistructmed.org/digilearn/ontology
+<http://digistructmed.org/digilearn/ontology> rdf:type owl:Ontology ;
+                                              rdfs:label "DigiLearn guideline graph ontology" ;
+                                              owl:versionInfo "2026-11-12 v2: independent of the group ontology; 2026-11-16 abbreviation full forms, names as labels; 2026-11-17 one node per concept (its kinds are its types; dl:names and dl:hasUMLSConcept removed); 2026-11-17 no property named like a class (treatmentConcept, conditionConcept, outcomeConcept, skos:notation for codes), secondMedication, one dl:inStatement, statementKind; 2026-11-29 v3 (EER v3): documentId and textForm; class of recommendation, level of evidence, sex, age group and pregnancy as values; Outcome a role; Caution and Monitoring removed; disjoint classes; domains for shared properties; MedicalConcept under UMLSConcept; 2026-12-01 (EER of 1 Dec): dl:ConditionClaim, the parent of treatment, prevention and side-effect claims, carries dl:conditionConcept; dl:inStatement split into one link per kind of node (claimInStatement, readingInStatement, relationInStatement, phraseInStatement, mentionInStatement, doseInStatement), each with one domain" ;
+                                              rdfs:comment "The classes and properties of the DigiLearn heart-failure guideline graph: what the guidelines say, the medical concepts they name (from UMLS), what UMLS itself knows about them, what a model read in each statement, and where every piece comes from." .
+
+#################################################################
+#    Annotation properties
+#################################################################
+
+###  http://digistructmed.org/digilearn/terms/comesFrom
+dl:comesFrom rdf:type owl:AnnotationProperty ;
+             rdfs:label "comes from" ;
+             rdfs:comment "Where the data of a class or property comes from." .
+
+
+###  http://digistructmed.org/digilearn/terms/explanation
+dl:explanation rdf:type owl:AnnotationProperty ;
+               rdfs:label "explanation" ;
+               rdfs:comment "What a class or property means, in plain words." .
+
+
+###  http://digistructmed.org/digilearn/terms/idPattern
+dl:idPattern rdf:type owl:AnnotationProperty ;
+             rdfs:label "ID pattern" ;
+             rdfs:comment "How the ID of a node of this class is built, after http://digistructmed.org/digilearn/resource/." .
+
+
+#################################################################
+#    Object properties
+#################################################################
+
+###  http://digistructmed.org/digilearn/terms/broader
+dl:broader rdf:type owl:ObjectProperty ;
+           rdfs:domain dl:UMLSConcept ;
+           rdfs:range dl:UMLSConcept ;
+           rdfs:label "broader" ;
+           dl:explanation "A more general concept, from the UMLS is-a hierarchy (MeSH, NCI, MONDO), e.g. dapagliflozin -> SGLT2 inhibitor." ;
+           dl:comesFrom "UMLS 2026AB (the user's licence)" .
+
+
+###  http://digistructmed.org/digilearn/terms/byCareProvider
+dl:byCareProvider rdf:type owl:ObjectProperty ;
+                  rdfs:domain dl:RecommendationReading ;
+                  rdfs:range dl:CareProvider ;
+                  rdfs:label "by care provider" ;
+                  dl:explanation "Who should do it, e.g. the heart team." ;
+                  dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+###  http://digistructmed.org/digilearn/terms/candidateConcept
+dl:candidateConcept rdf:type owl:ObjectProperty ;
+                    rdfs:domain dl:ConceptLinkSet ;
+                    rdfs:range dl:UMLSConcept ;
+                    rdfs:label "candidate concept" ;
+                    dl:explanation "Every concept the words could mean, the chosen one included." ;
+                    dl:comesFrom "our linker (link_concepts.py) with UMLS" .
+
+
+###  http://digistructmed.org/digilearn/terms/causativeAgentOf
+dl:causativeAgentOf rdf:type owl:ObjectProperty ;
+                    rdfs:domain dl:UMLSConcept ;
+                    rdfs:range dl:UMLSConcept ;
+                    rdfs:label "causative agent of" ;
+                    dl:explanation "A substance that causes a condition, e.g. a medication -> an adverse reaction to it." ;
+                    dl:comesFrom "UMLS (SNOMED CT, through the UMLS API)" .
+
+
+###  http://digistructmed.org/digilearn/terms/causeOf
+dl:causeOf rdf:type owl:ObjectProperty ;
+           rdfs:domain dl:UMLSConcept ;
+           rdfs:range dl:UMLSConcept ;
+           rdfs:label "cause of" ;
+           dl:explanation "A condition that causes another, e.g. hypertension -> heart failure." ;
+           dl:comesFrom "UMLS (SNOMED CT, through the UMLS API)" .
+
+
+###  http://digistructmed.org/digilearn/terms/conditionConcept
+dl:conditionConcept rdf:type owl:ObjectProperty ;
+                    rdfs:domain dl:ConditionClaim ;
+                    rdfs:range dl:Condition ;
+                    rdfs:label "condition concept" ;
+                    dl:explanation "The condition a claim is about: what is treated, prevented, or caused as a side effect (dl:condition until 2026-11-17, a name the class dl:Condition also had)." ;
+             dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+###  http://digistructmed.org/digilearn/terms/containsMention
+dl:containsMention rdf:type owl:ObjectProperty ;
+                   rdfs:domain dl:MarkedPhrase ;
+                   rdfs:range dl:Mention ;
+                   rdfs:label "contains mention" ;
+                   dl:explanation "A linker mention that lies inside a marked phrase." ;
+                   dl:comesFrom "our build" .
+
+
+###  http://digistructmed.org/digilearn/terms/contraindicatedIn
+dl:contraindicatedIn rdf:type owl:ObjectProperty ;
+                     rdfs:domain dl:UMLSConcept ;
+                     rdfs:range dl:UMLSConcept ;
+                     rdfs:label "contraindicated in" ;
+                     dl:explanation "UMLS (MED-RT) says this medication must not be used with that condition." ;
+                     dl:comesFrom "UMLS (MED-RT)" .
+
+
+###  http://digistructmed.org/digilearn/terms/definedBy
+dl:definedBy rdf:type owl:ObjectProperty ;
+             rdfs:domain dl:PatientGroup ;
+             rdfs:range dl:MedicalConcept ;
+             rdfs:label "defined by" ;
+             dl:explanation "A condition or stage that defines a patient group, e.g. \"patients with HFrEF\" -> HFrEF." ;
+             dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+###  http://digistructmed.org/digilearn/terms/effectiveConcept
+dl:effectiveConcept rdf:type owl:ObjectProperty ;
+                    rdfs:domain dl:ConceptLinkSet ;
+                    rdfs:range dl:UMLSConcept ;
+                    rdfs:label "effective concept" ;
+                    dl:explanation "The concept the linker chose: the one most vocabularies give the words to, then by kind." ;
+                    dl:comesFrom "our linker (link_concepts.py) with UMLS" .
+
+
+###  http://digistructmed.org/digilearn/terms/findingSite
+dl:findingSite rdf:type owl:ObjectProperty ;
+               rdfs:domain dl:UMLSConcept ;
+               rdfs:range dl:UMLSConcept ;
+               rdfs:label "finding site" ;
+               dl:explanation "The body structure a disease or finding affects, e.g. heart failure -> heart structure." ;
+               dl:comesFrom "UMLS (SNOMED CT, through the UMLS API; NCI)" .
+
+
+###  http://digistructmed.org/digilearn/terms/forPage
+dl:forPage rdf:type owl:ObjectProperty ;
+           rdfs:domain dl:PageConceptLink ;
+           rdfs:range dl:Page ;
+           rdfs:label "for page" ;
+           dl:explanation "The page a page-concept link is about." ;
+           dl:comesFrom "our build" .
+
+
+###  http://digistructmed.org/digilearn/terms/forPatientGroup
+dl:forPatientGroup rdf:type owl:ObjectProperty ;
+                   rdfs:domain dl:RecommendationReading ;
+                   rdfs:range dl:PatientGroup ;
+                   rdfs:label "for patient group" ;
+                   dl:explanation "The patients a recommendation is for." ;
+                   dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+###  http://digistructmed.org/digilearn/terms/fromReading
+dl:fromReading rdf:type owl:ObjectProperty ;
+               rdfs:domain dl:MedicalClaim ;
+               rdfs:range dl:RelationReading ;
+               rdfs:label "from reading" ;
+               dl:explanation "The model reading a claim was made from." ;
+               dl:comesFrom "our build" .
+
+
+###  http://digistructmed.org/digilearn/terms/fromRun
+dl:fromRun rdf:type owl:ObjectProperty ;
+           rdfs:domain [ rdf:type owl:Class ; owl:unionOf ( dl:MarkedPhrase dl:RelationReading dl:RecommendationReading ) ] ;
+           rdfs:range dl:ModelRun ;
+           rdfs:label "from run" ;
+           dl:explanation "The model run that made a node." ;
+           dl:comesFrom "our build" .
+
+
+###  http://digistructmed.org/digilearn/terms/fromTextUnit
+dl:fromTextUnit rdf:type owl:ObjectProperty ;
+                rdfs:domain dl:GuidelineStatement ;
+                rdfs:label "from text unit" ;
+                dl:explanation "The text unit of Steffan's 539 table units a statement comes from. His own graph of the units is not part of ours (2026-11-16), so this IRI points into his graph." ;
+                dl:comesFrom "Steffan's files (mhh-data)" .
+
+
+###  http://digistructmed.org/digilearn/terms/hasActiveIngredient
+dl:hasActiveIngredient rdf:type owl:ObjectProperty ;
+                       rdfs:domain dl:UMLSConcept ;
+                       rdfs:range dl:UMLSConcept ;
+                       rdfs:label "has active ingredient" ;
+                       dl:explanation "A product and its active ingredient." ;
+                       dl:comesFrom "UMLS (SNOMED CT, through the UMLS API)" .
+
+
+###  http://digistructmed.org/digilearn/terms/hasCode
+dl:hasCode rdf:type owl:ObjectProperty ;
+           rdfs:domain dl:UMLSConcept ;
+           rdfs:range dl:Code ;
+           rdfs:label "has code" ;
+           dl:explanation "A MeSH, RxNorm or LOINC code of a concept." ;
+           dl:comesFrom "UMLS 2026AB (the user's licence)" .
+
+
+###  http://digistructmed.org/digilearn/terms/hasCondition
+dl:hasCondition rdf:type owl:ObjectProperty ;
+                rdfs:domain dl:RecommendationReading ;
+                rdfs:range dl:MarkedPhrase ;
+                rdfs:label "has condition" ;
+                dl:explanation "The illness or situation it is about." ;
+                dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+###  http://digistructmed.org/digilearn/terms/hasDisposition
+dl:hasDisposition rdf:type owl:ObjectProperty ;
+                  rdfs:domain dl:UMLSConcept ;
+                  rdfs:range dl:UMLSConcept ;
+                  rdfs:label "has disposition" ;
+                  dl:explanation "How a substance works, e.g. dapagliflozin -> sodium glucose cotransporter 2 inhibitor." ;
+                  dl:comesFrom "UMLS (SNOMED CT, through the UMLS API)" .
+
+
+###  http://digistructmed.org/digilearn/terms/hasDose
+dl:hasDose rdf:type owl:ObjectProperty ;
+           rdfs:domain dl:Medication ;
+           rdfs:range dl:Dose ;
+           rdfs:label "has dose" ;
+           dl:explanation "A dose given for a medication." ;
+           dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+###  http://digistructmed.org/digilearn/terms/hasException
+dl:hasException rdf:type owl:ObjectProperty ;
+                rdfs:domain dl:RecommendationReading ;
+                rdfs:range dl:MarkedPhrase ;
+                rdfs:label "has exception" ;
+                dl:explanation "When it does not hold (\"unless ...\")." ;
+                dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+###  http://digistructmed.org/digilearn/terms/hasForm
+dl:hasForm rdf:type owl:ObjectProperty ;
+           rdfs:domain dl:UMLSConcept ;
+           rdfs:range dl:UMLSConcept ;
+           rdfs:label "has form" ;
+           dl:explanation "A medication and one of its forms, e.g. metoprolol -> metoprolol succinate." ;
+           dl:comesFrom "UMLS (RxNorm)" .
+
+
+###  http://digistructmed.org/digilearn/terms/hasIngredient
+dl:hasIngredient rdf:type owl:ObjectProperty ;
+                 rdfs:domain dl:UMLSConcept ;
+                 rdfs:range dl:UMLSConcept ;
+                 rdfs:label "has ingredient" ;
+                 dl:explanation "A drug product and its ingredient." ;
+                 dl:comesFrom "UMLS (RxNorm)" .
+
+
+###  http://digistructmed.org/digilearn/terms/hasLinkSet
+dl:hasLinkSet rdf:type owl:ObjectProperty ;
+              rdfs:domain dl:Mention ;
+              rdfs:range dl:ConceptLinkSet ;
+              rdfs:label "has link set" ;
+              dl:explanation "The link set of a mention." ;
+              dl:comesFrom "our linker (link_concepts.py) with UMLS" .
+
+
+###  http://digistructmed.org/digilearn/terms/hasManifestation
+dl:hasManifestation rdf:type owl:ObjectProperty ;
+                    rdfs:domain dl:UMLSConcept ;
+                    rdfs:range dl:UMLSConcept ;
+                    rdfs:label "has manifestation" ;
+                    dl:explanation "A sign or symptom a disease shows." ;
+                    dl:comesFrom "UMLS (OMIM)" .
+
+
+###  http://digistructmed.org/digilearn/terms/hasOutcome
+dl:hasOutcome rdf:type owl:ObjectProperty ;
+              rdfs:domain dl:RecommendationReading ;
+              rdfs:range dl:MarkedPhrase ;
+              rdfs:label "has outcome" ;
+              dl:explanation "What it aims at." ;
+              dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+###  http://digistructmed.org/digilearn/terms/hasPopulation
+dl:hasPopulation rdf:type owl:ObjectProperty ;
+                 rdfs:domain dl:RecommendationReading ;
+                 rdfs:range dl:MarkedPhrase ;
+                 rdfs:label "has population" ;
+                 dl:explanation "For whom, in the words of the statement." ;
+                 dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+###  http://digistructmed.org/digilearn/terms/hasTarget
+dl:hasTarget rdf:type owl:ObjectProperty ;
+             rdfs:domain dl:RecommendationReading ;
+             rdfs:range dl:MarkedPhrase ;
+             rdfs:label "has target" ;
+             dl:explanation "What is recommended." ;
+             dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+###  http://digistructmed.org/digilearn/terms/hasTherapeuticClass
+dl:hasTherapeuticClass rdf:type owl:ObjectProperty ;
+                       rdfs:domain dl:UMLSConcept ;
+                       rdfs:range dl:UMLSConcept ;
+                       rdfs:label "has therapeutic class" ;
+                       dl:explanation "The therapeutic class of a medication, e.g. dapagliflozin -> Sodium-Glucose Transporter 2 Inhibitor." ;
+                       dl:comesFrom "UMLS (MED-RT)" .
+
+
+###  http://digistructmed.org/digilearn/terms/hasTradename
+dl:hasTradename rdf:type owl:ObjectProperty ;
+                rdfs:domain dl:UMLSConcept ;
+                rdfs:range dl:UMLSConcept ;
+                rdfs:label "has tradename" ;
+                dl:explanation "A medication and one of its brand names." ;
+                dl:comesFrom "UMLS (RxNorm)" .
+
+
+###  http://digistructmed.org/digilearn/terms/headConcept
+dl:headConcept rdf:type owl:ObjectProperty ;
+               rdfs:domain dl:MarkedPhrase ;
+               rdfs:range dl:UMLSConcept ;
+               rdfs:label "head concept" ;
+               dl:explanation "The UMLS concept a marked phrase stands for: the longest fitting mention inside it." ;
+               dl:comesFrom "our build" .
+
+
+###  http://digistructmed.org/digilearn/terms/inGuideline
+dl:inGuideline rdf:type owl:ObjectProperty ;
+               rdfs:domain [ rdf:type owl:Class ; owl:unionOf ( dl:GuidelineStatement dl:Page ) ] ;
+               rdfs:range dl:Guideline ;
+               rdfs:label "in guideline" ;
+               dl:explanation "The guideline a statement or page belongs to." ;
+               dl:comesFrom "Steffan's files (mhh-data)" .
+
+
+
+###  The statement a node belongs to: one link per kind of node since 2026-12-01 (until then one dl:inStatement whose domain
+###  was the union of these six classes). Each has one domain: the class of the nodes it links.
+
+###  http://digistructmed.org/digilearn/terms/claimInStatement
+dl:claimInStatement rdf:type owl:ObjectProperty ;
+                    rdfs:domain dl:MedicalClaim ;
+                    rdfs:range dl:GuidelineStatement ;
+                    rdfs:label "claim in statement" ;
+                    dl:explanation "The statement a claim was read from (dl:inStatement until 2026-12-01)." ;
+                    dl:comesFrom "our build" .
+
+
+###  http://digistructmed.org/digilearn/terms/readingInStatement
+dl:readingInStatement rdf:type owl:ObjectProperty ;
+                      rdfs:domain dl:RecommendationReading ;
+                      rdfs:range dl:GuidelineStatement ;
+                      rdfs:label "reading in statement" ;
+                      dl:explanation "The statement a recommendation reading belongs to (dl:inStatement until 2026-12-01)." ;
+                      dl:comesFrom "our build" .
+
+
+###  http://digistructmed.org/digilearn/terms/relationInStatement
+dl:relationInStatement rdf:type owl:ObjectProperty ;
+                       rdfs:domain dl:RelationReading ;
+                       rdfs:range dl:GuidelineStatement ;
+                       rdfs:label "relation in statement" ;
+                       dl:explanation "The statement a relation reading belongs to (dl:inStatement until 2026-12-01)." ;
+                       dl:comesFrom "our build" .
+
+
+###  http://digistructmed.org/digilearn/terms/phraseInStatement
+dl:phraseInStatement rdf:type owl:ObjectProperty ;
+                     rdfs:domain dl:MarkedPhrase ;
+                     rdfs:range dl:GuidelineStatement ;
+                     rdfs:label "phrase in statement" ;
+                     dl:explanation "The statement a marked phrase is in (dl:inStatement until 2026-12-01)." ;
+                     dl:comesFrom "our build" .
+
+
+###  http://digistructmed.org/digilearn/terms/mentionInStatement
+dl:mentionInStatement rdf:type owl:ObjectProperty ;
+                      rdfs:domain dl:Mention ;
+                      rdfs:range dl:GuidelineStatement ;
+                      rdfs:label "mention in statement" ;
+                      dl:explanation "The statement a mention is in (dl:inStatement until 2026-12-01)." ;
+                      dl:comesFrom "our build" .
+
+
+###  http://digistructmed.org/digilearn/terms/doseInStatement
+dl:doseInStatement rdf:type owl:ObjectProperty ;
+                   rdfs:domain dl:Dose ;
+                   rdfs:range dl:GuidelineStatement ;
+                   rdfs:label "dose in statement" ;
+                   dl:explanation "The statement a dose is written in (dl:inStatement until 2026-12-01)." ;
+                   dl:comesFrom "our build" .
+
+
+###  http://digistructmed.org/digilearn/terms/linkedConcept
+dl:linkedConcept rdf:type owl:ObjectProperty ;
+                 rdfs:domain dl:PageConceptLink ;
+                 rdfs:range dl:UMLSConcept ;
+                 rdfs:label "linked concept" ;
+                 dl:explanation "The concept a page-concept link counts." ;
+                 dl:comesFrom "our build" .
+
+
+###  http://digistructmed.org/digilearn/terms/mayTreat
+dl:mayTreat rdf:type owl:ObjectProperty ;
+            rdfs:domain dl:UMLSConcept ;
+            rdfs:range dl:UMLSConcept ;
+            rdfs:label "may treat" ;
+            dl:explanation "UMLS (MED-RT) says this medication may treat that condition. Independent of the guidelines and the model." ;
+            dl:comesFrom "UMLS (MED-RT)" .
+
+
+###  http://digistructmed.org/digilearn/terms/mentionsConcept
+dl:mentionsConcept rdf:type owl:ObjectProperty ;
+                   rdfs:domain dl:GuidelineStatement ;
+                   rdfs:range dl:UMLSConcept ;
+                   rdfs:label "mentions concept" ;
+                   dl:explanation "Every UMLS concept a statement names, so each statement is tied straight to UMLS. Derived: the same pairs as mention -> hasLinkSet -> effectiveConcept (0 differences on 2026-11-29), a shortcut kept for faster queries." ;
+                   dl:comesFrom "our linker (link_concepts.py) with UMLS" .
+
+
+###  http://digistructmed.org/digilearn/terms/objectPhrase
+dl:objectPhrase rdf:type owl:ObjectProperty ;
+                rdfs:domain dl:RelationReading ;
+                rdfs:range dl:MarkedPhrase ;
+                rdfs:label "object phrase" ;
+                dl:explanation "The second side of a relation (Y in \"X treats Y\")." ;
+                dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+###  http://digistructmed.org/digilearn/terms/onPage
+dl:onPage rdf:type owl:ObjectProperty ;
+          rdfs:domain dl:GuidelineStatement ;
+          rdfs:range dl:Page ;
+          rdfs:label "on page" ;
+          dl:explanation "The page a statement is on." ;
+          dl:comesFrom "Steffan's page manifest" .
+
+
+###  http://digistructmed.org/digilearn/terms/secondMedication
+dl:secondMedication rdf:type owl:ObjectProperty ;
+                    rdfs:domain dl:InteractionClaim ;
+                    rdfs:range dl:Medication ;
+                    rdfs:label "second medication" ;
+                    dl:explanation "The second medication of an interaction; the first is its dl:treatmentConcept (dl:otherMedication until 2026-11-17)." ;
+                   dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+###  http://digistructmed.org/digilearn/terms/outcomeConcept
+dl:outcomeConcept rdf:type owl:ObjectProperty ;
+                  rdfs:domain dl:OutcomeClaim ;
+                  rdfs:range dl:UMLSConcept ;
+                  rdfs:label "outcome concept" ;
+                  dl:explanation "The outcome a treatment changes, e.g. HF hospitalization. Outcome is the concept's role in this claim, not a kind of concept: the class dl:Outcome was removed on 2026-11-29 (this property was dl:outcome until 2026-11-17)." ;
+           dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+###  http://digistructmed.org/digilearn/terms/subjectPhrase
+dl:subjectPhrase rdf:type owl:ObjectProperty ;
+                 rdfs:domain dl:RelationReading ;
+                 rdfs:range dl:MarkedPhrase ;
+                 rdfs:label "subject phrase" ;
+                 dl:explanation "The first side of a relation (X in \"X treats Y\")." ;
+                 dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+###  http://digistructmed.org/digilearn/terms/treatmentConcept
+dl:treatmentConcept rdf:type owl:ObjectProperty ;
+                    rdfs:domain dl:MedicalClaim ;
+                    rdfs:range dl:Treatment ;
+                    rdfs:label "treatment concept" ;
+                    dl:explanation "The treatment a claim is about (dl:treatment until 2026-11-17, a name the class dl:Treatment also had)." ;
+             dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+#################################################################
+#    Data properties
+#################################################################
+
+###  http://digistructmed.org/digilearn/terms/advice
+dl:advice rdf:type owl:DatatypeProperty ;
+          rdfs:range xsd:string ;
+          rdfs:domain dl:RecommendationReading ;
+          rdfs:label "advice" ;
+          dl:explanation "What the statement tells you to do with the target: \"do\" (do it, give it, start it), \"avoid\" (avoid it or stop it) or \"keep\" (do not stop it). Worked out from the model's direction and operation and the statement's own words (\"avoidance of X\", \"should not be stopped\"). Derived: worked out by our build, not read from the text directly." ;
+          dl:comesFrom "our build (advice() in build_kg_v2.py)" .
+
+
+###  http://digistructmed.org/digilearn/terms/ageGroup
+dl:ageGroup rdf:type owl:DatatypeProperty ;
+            rdfs:range [ rdf:type rdfs:Datatype ; owl:oneOf ( "child" "adolescent" "adult" "older-adult" ) ] ;
+            rdfs:domain dl:PatientGroup ;
+            rdfs:label "age group" ;
+            dl:explanation "The age band of a patient group, from its words: adolescent (adolescents, teenagers, young adults); adult (adults); child (children, paediatric, infants, neonates); older-adult (older adults, elderly, aged 65, 70, 75 or 80 and over). A value, not a node; until 2026-11-29 the link dl:hasAgeGroup to a dl:AgeGroup node." ;
+            dl:comesFrom "our build" .
+
+
+###  http://digistructmed.org/digilearn/terms/certainty
+dl:certainty rdf:type owl:DatatypeProperty ;
+             rdfs:range xsd:string ;
+             rdfs:domain dl:RelationReading ;
+             rdfs:label "certainty" ;
+             dl:explanation "ASSERTED, POSSIBLE or HYPOTHETICAL." ;
+             dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+###  http://digistructmed.org/digilearn/terms/charEnd
+dl:charEnd rdf:type owl:DatatypeProperty ;
+           rdfs:domain [ rdf:type owl:Class ; owl:unionOf ( dl:Mention dl:MarkedPhrase ) ] ;
+           rdfs:range xsd:integer ;
+           rdfs:label "char end" ;
+           dl:explanation "The character after the last one of the words." ;
+           dl:comesFrom "our build" .
+
+
+###  http://digistructmed.org/digilearn/terms/charStart
+dl:charStart rdf:type owl:DatatypeProperty ;
+             rdfs:domain [ rdf:type owl:Class ; owl:unionOf ( dl:Mention dl:MarkedPhrase ) ] ;
+             rdfs:range xsd:integer ;
+             rdfs:label "char start" ;
+             dl:explanation "Where the words start in the statement, counting from 0." ;
+             dl:comesFrom "our build" .
+
+
+###  http://digistructmed.org/digilearn/terms/classOfRecommendation
+dl:classOfRecommendation rdf:type owl:DatatypeProperty ;
+                         rdfs:range [ rdf:type rdfs:Datatype ; owl:oneOf ( "I" "IIa" "IIb" "III" ) ] ;
+                         rdfs:domain dl:Recommendation ;
+                         rdfs:label "class of recommendation" ;
+                         dl:explanation "How strongly a guideline recommends, as the guideline gives it: I (is recommended), IIa (should be considered), IIb (may be considered), III (not recommended). A value, not a node; until 2026-11-29 the link dl:hasClassOfRecommendation to a dl:ClassOfRecommendation node." ;
+                         dl:comesFrom "guideline text" ;
+                         rdfs:seeAlso june:ClassOfRecommendation .
+
+
+###  http://digistructmed.org/digilearn/terms/cui
+dl:cui rdf:type owl:DatatypeProperty ;
+       rdfs:domain dl:UMLSConcept ;
+       rdfs:range xsd:string ;
+       rdfs:label "cui" ;
+       dl:explanation "The UMLS concept ID (CUI) of a concept." ;
+       dl:comesFrom "UMLS 2026AB (the user's licence)" .
+
+
+###  http://digistructmed.org/digilearn/terms/decisionRecord
+dl:decisionRecord rdf:type owl:DatatypeProperty ;
+                  rdfs:range rdf:JSON ;
+                  rdfs:domain dl:ConceptLinkSet ;
+                  rdfs:label "decision record" ;
+                  dl:explanation "Why the linker chose the concept, with every candidate (JSON)." ;
+                  dl:comesFrom "our linker (link_concepts.py) with UMLS" .
+
+
+###  http://digistructmed.org/digilearn/terms/definition
+dl:definition rdf:type owl:DatatypeProperty ;
+              rdfs:range xsd:string ;
+              rdfs:domain dl:UMLSConcept ;
+              rdfs:label "definition" ;
+              dl:explanation "A definition of the concept, preferring the plain-language MedlinePlus one." ;
+              dl:comesFrom "UMLS 2026AB (the user's licence)" .
+
+
+###  http://digistructmed.org/digilearn/terms/definitionSource
+dl:definitionSource rdf:type owl:DatatypeProperty ;
+                    rdfs:range xsd:string ;
+                    rdfs:domain dl:UMLSConcept ;
+                    rdfs:label "definition source" ;
+                    dl:explanation "Which vocabulary the definition comes from (MEDLINEPLUS, MSH, NCI ...)." ;
+                    dl:comesFrom "UMLS 2026AB (the user's licence)" .
+
+
+###  http://digistructmed.org/digilearn/terms/direction
+dl:direction rdf:type owl:DatatypeProperty ;
+             rdfs:range xsd:string ;
+             rdfs:domain dl:RecommendationReading ;
+             rdfs:label "direction" ;
+             dl:explanation "FOR (do it) or AGAINST (do not), as the model wrote it. Read it together with operation: the model is not consistent with DISCONTINUE, so use advice for the plain meaning." ;
+             dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+###  http://digistructmed.org/digilearn/terms/documentId
+dl:documentId rdf:type owl:DatatypeProperty ;
+              rdfs:range xsd:string ;
+              rdfs:domain dl:Guideline ;
+              rdfs:label "document id" ;
+              dl:explanation "The key of a guideline: the SHA-256 fingerprint of its PDF file (64 hex characters). The same file always gives the same ID and a changed file a new one, so a page can never point to another version of the PDF (dl:documentSha256 until 2026-11-29)." ;
+              dl:comesFrom "Steffan's files (mhh-data)" .
+
+
+###  http://digistructmed.org/digilearn/terms/documentType
+dl:documentType rdf:type owl:DatatypeProperty ;
+                rdfs:range xsd:string ;
+                rdfs:domain dl:Guideline ;
+                rdfs:label "document type" ;
+                dl:explanation "professional (a guideline) or patient (a leaflet)." ;
+                dl:comesFrom "our build" .
+
+
+###  http://digistructmed.org/digilearn/terms/doseText
+dl:doseText rdf:type owl:DatatypeProperty ;
+            rdfs:range xsd:string ;
+            rdfs:domain dl:Dose ;
+            rdfs:label "dose text" ;
+            dl:explanation "The dose as written, e.g. \"25 mg once daily\"." ;
+            dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+###  http://digistructmed.org/digilearn/terms/fullForm
+dl:fullForm rdf:type owl:DatatypeProperty ;
+            rdfs:domain dl:MarkedPhrase ;
+            rdfs:range xsd:string ;
+            rdfs:label "full form" ;
+            dl:explanation "The written-out words of an abbreviation the model marked (ADHF: acute decompensated heart failure): the definition of the phrase's own guideline, else the one most statements give, else the heart-failure acronym list." ;
+            dl:comesFrom "the guidelines' own definitions, \"long form (ABBR)\", found by the Schwartz and Hearst (2003) method in our build (2026-11-16)" .
+
+
+###  http://digistructmed.org/digilearn/terms/language
+dl:language rdf:type owl:DatatypeProperty ;
+            rdfs:domain [ rdf:type owl:Class ; owl:unionOf ( dl:GuidelineStatement dl:Page ) ] ;
+            rdfs:range xsd:string ;
+            rdfs:label "language" ;
+            dl:explanation "en or de." ;
+            dl:comesFrom "Steffan's page manifest" .
+
+
+###  http://digistructmed.org/digilearn/terms/levelOfEvidence
+dl:levelOfEvidence rdf:type owl:DatatypeProperty ;
+                   rdfs:range [ rdf:type rdfs:Datatype ; owl:oneOf ( "A" "B" "B-R" "B-NR" "C" "C-LD" "C-EO" ) ] ;
+                   rdfs:domain dl:Recommendation ;
+                   rdfs:label "level of evidence" ;
+                   dl:explanation "How good the evidence behind a recommendation is: A, B, C, or the ACC/AHA forms B-R, B-NR, C-LD, C-EO. A value, not a node; until 2026-11-29 the link dl:hasLevelOfEvidence to a dl:LevelOfEvidence node." ;
+                   dl:comesFrom "guideline text" ;
+                   rdfs:seeAlso june:LevelOfEvidence .
+
+
+###  http://digistructmed.org/digilearn/terms/linkStatus
+dl:linkStatus rdf:type owl:DatatypeProperty ;
+              rdfs:range xsd:string ;
+              rdfs:domain dl:ConceptLinkSet ;
+              rdfs:label "link status" ;
+              dl:explanation "only_candidate or rule_choice." ;
+              dl:comesFrom "our linker (link_concepts.py) with UMLS" .
+
+
+###  http://digistructmed.org/digilearn/terms/matchMethod
+dl:matchMethod rdf:type owl:DatatypeProperty ;
+               rdfs:range xsd:string ;
+               rdfs:domain dl:Mention ;
+               rdfs:label "match method" ;
+               dl:explanation "name or abbreviation." ;
+               dl:comesFrom "our linker (link_concepts.py) with UMLS" .
+
+
+###  http://digistructmed.org/digilearn/terms/mentionCount
+dl:mentionCount rdf:type owl:DatatypeProperty ;
+                rdfs:range xsd:integer ;
+                rdfs:domain dl:PageConceptLink ;
+                rdfs:label "mention count" ;
+                dl:explanation "How often a page names a concept." ;
+                dl:comesFrom "our build" .
+
+
+###  http://digistructmed.org/digilearn/terms/model
+dl:model rdf:type owl:DatatypeProperty ;
+         rdfs:range xsd:string ;
+         rdfs:domain dl:ModelRun ;
+         rdfs:label "model" ;
+         dl:explanation "The model and its version." ;
+         dl:comesFrom "build_level4.py" .
+
+
+###  http://digistructmed.org/digilearn/terms/name
+dl:name rdf:type owl:DatatypeProperty ;
+        rdfs:domain [ rdf:type owl:Class ; owl:unionOf ( dl:UMLSConcept dl:PatientGroup dl:CareProvider dl:Code ) ] ;
+        rdfs:range xsd:string ;
+        rdfs:subPropertyOf rdfs:label ;
+        rdfs:label "name" ;
+        dl:explanation "The English name of a concept, group or provider. A kind of rdfs:label (2026-11-16), so tools that show labels, such as GraphDB's visual graph, show the name instead of the ID." ;
+        dl:comesFrom "UMLS 2026AB (the user's licence)" .
+
+
+###  http://digistructmed.org/digilearn/terms/negated
+dl:negated rdf:type owl:DatatypeProperty ;
+           rdfs:range xsd:boolean ;
+           rdfs:domain dl:RelationReading ;
+           rdfs:label "negated" ;
+           dl:explanation "true if the statement says the relation does not hold." ;
+           dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+###  http://digistructmed.org/digilearn/terms/operation
+dl:operation rdf:type owl:DatatypeProperty ;
+             rdfs:range xsd:string ;
+             rdfs:domain dl:RecommendationReading ;
+             rdfs:label "operation" ;
+             dl:explanation "What to do, one of 17 words (the model's choice): ADMINISTER give a drug or therapy; PERFORM do a procedure or test; INITIATE start; CONTINUE keep going; DISCONTINUE stop; INCREASE raise the dose; DECREASE lower the dose; TITRATE adjust the dose step by step; SWITCH change to another treatment; ADD add to the current treatment; MONITOR check again and again over time; ASSESS check or evaluate; REFER send to a specialist; COUNSEL advise or teach the patient; SCHEDULE plan the next visit or test; DOCUMENT write down; OTHER_OPERATION none of these." ;
+             dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+###  http://digistructmed.org/digilearn/terms/pageNumber
+dl:pageNumber rdf:type owl:DatatypeProperty ;
+              rdfs:domain dl:Page ;
+              rdfs:range xsd:integer ;
+              rdfs:label "page number" ;
+              dl:explanation "The number of a page, e.g. \"11\". Only on pages: the page of a statement is its onPage link (statements still carry a copy of the number until the rebuild)." ;
+              dl:comesFrom "Steffan's page manifest" .
+
+
+###  http://digistructmed.org/digilearn/terms/pageText
+dl:pageText rdf:type owl:DatatypeProperty ;
+            rdfs:range xsd:string ;
+            rdfs:domain dl:Page ;
+            rdfs:label "page text" ;
+            dl:explanation "The whole page as transcribed." ;
+            dl:comesFrom "Steffan's page transcriptions" .
+
+
+###  http://digistructmed.org/digilearn/terms/phraseType
+dl:phraseType rdf:type owl:DatatypeProperty ;
+              rdfs:range xsd:string ;
+              rdfs:domain dl:MarkedPhrase ;
+              rdfs:label "phrase type" ;
+              dl:explanation "The label the model gave a phrase: MEDICATION, CONDITION_OR_FINDING, POPULATION, OUTCOME, DOSE and others." ;
+              dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+###  http://digistructmed.org/digilearn/terms/pregnancy
+dl:pregnancy rdf:type owl:DatatypeProperty ;
+             rdfs:range [ rdf:type rdfs:Datatype ; owl:oneOf ( "pregnant" "planning-pregnancy" "postpartum" "breastfeeding" ) ] ;
+             rdfs:domain dl:PatientGroup ;
+             rdfs:label "pregnancy" ;
+             dl:explanation "Whether the patients are pregnant, planning pregnancy, postpartum or breastfeeding, from the group's words: breastfeeding (breastfeeding, lactation); planning-pregnancy (planning pregnancy, wish to become pregnant, women of childbearing potential); postpartum (postpartum, peripartum, after delivery); pregnant (pregnant, pregnancy). These change which medications are allowed. A value, not a node; until 2026-11-29 the link dl:hasPregnancyStatus to a dl:PregnancyStatus node." ;
+             dl:comesFrom "our build" .
+
+
+###  http://digistructmed.org/digilearn/terms/promptSha1
+dl:promptSha1 rdf:type owl:DatatypeProperty ;
+              rdfs:range xsd:string ;
+              rdfs:domain dl:ModelRun ;
+              rdfs:label "prompt sha1" ;
+              dl:explanation "Fingerprint of the exact prompt used." ;
+              dl:comesFrom "build_level4.py" .
+
+
+###  http://digistructmed.org/digilearn/terms/reasoningEffort
+dl:reasoningEffort rdf:type owl:DatatypeProperty ;
+                   rdfs:range xsd:string ;
+                   rdfs:domain dl:ModelRun ;
+                   rdfs:label "reasoning effort" ;
+                   dl:explanation "The reasoning setting of the model." ;
+                   dl:comesFrom "build_level4.py" .
+
+
+###  http://digistructmed.org/digilearn/terms/relationType
+dl:relationType rdf:type owl:DatatypeProperty ;
+                rdfs:range xsd:string ;
+                rdfs:domain dl:RelationReading ;
+                rdfs:label "relation type" ;
+                dl:explanation "TREATS, PREVENTS, CAUSES_ADVERSE_EVENT, INTERACTS_WITH, HAS_OUTCOME, ASSOCIATED_WITH, CAUSES." ;
+                dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+###  http://digistructmed.org/digilearn/terms/runDates
+dl:runDates rdf:type owl:DatatypeProperty ;
+            rdfs:range xsd:string ;
+            rdfs:domain dl:ModelRun ;
+            rdfs:label "run dates" ;
+            dl:explanation "The dates of the run." ;
+            dl:comesFrom "build_level4.py" .
+
+
+###  http://digistructmed.org/digilearn/terms/section
+dl:section rdf:type owl:DatatypeProperty ;
+           rdfs:range xsd:string ;
+           rdfs:domain dl:GuidelineStatement ;
+           rdfs:label "section" ;
+           dl:explanation "The headings above a statement on its page." ;
+           dl:comesFrom "guideline text" .
+
+
+###  http://digistructmed.org/digilearn/terms/semanticType
+dl:semanticType rdf:type owl:DatatypeProperty ;
+                rdfs:range xsd:string ;
+                rdfs:domain dl:UMLSConcept ;
+                rdfs:label "semantic type" ;
+                dl:explanation "The UMLS semantic types of the concept, e.g. Disease or Syndrome." ;
+                dl:comesFrom "UMLS 2026AB (the user's licence)" .
+
+
+###  http://digistructmed.org/digilearn/terms/sex
+dl:sex rdf:type owl:DatatypeProperty ;
+       rdfs:range [ rdf:type rdfs:Datatype ; owl:oneOf ( "female" "male" ) ] ;
+       rdfs:domain dl:PatientGroup ;
+       rdfs:label "sex" ;
+       dl:explanation "The sex of a patient group, from its words: female (women, female); male (men, male). A value, not a node; until 2026-11-29 the link dl:hasSex to a dl:Sex node." ;
+       dl:comesFrom "our build" .
+
+
+###  http://digistructmed.org/digilearn/terms/status
+dl:status rdf:type owl:DatatypeProperty ;
+          rdfs:range xsd:string ;
+          rdfs:domain dl:RecommendationReading ;
+          rdfs:label "status" ;
+          dl:explanation "PRESENT (a recommendation is made), NO_RECOMMENDATION, INSUFFICIENT_EVIDENCE or UNCLEAR." ;
+          dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+###  http://digistructmed.org/digilearn/terms/strength
+dl:strength rdf:type owl:DatatypeProperty ;
+            rdfs:range xsd:string ;
+            rdfs:domain dl:RecommendationReading ;
+            rdfs:label "strength" ;
+            dl:explanation "MANDATORY, ADVISORY, PERMISSIVE or UNCLEAR." ;
+            dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+###  http://digistructmed.org/digilearn/terms/surfaceForm
+dl:surfaceForm rdf:type owl:DatatypeProperty ;
+               rdfs:domain [ rdf:type owl:Class ; owl:unionOf ( dl:Mention dl:MarkedPhrase ) ] ;
+               rdfs:range xsd:string ;
+               rdfs:label "surface form" ;
+               dl:explanation "The exact words in the statement." ;
+               dl:comesFrom "guideline text" .
+
+
+###  http://digistructmed.org/digilearn/terms/terminology
+dl:terminology rdf:type owl:DatatypeProperty ;
+               rdfs:domain [ rdf:type owl:Class ; owl:unionOf ( dl:Code dl:ConceptLinkSet ) ] ;
+               rdfs:range xsd:string ;
+               rdfs:label "terminology" ;
+               dl:explanation "On a code: mesh, rxnorm or loinc. On a link set: umls (always)." ;
+               dl:comesFrom "UMLS 2026AB (the user's licence)" .
+
+
+###  http://digistructmed.org/digilearn/terms/text
+dl:text rdf:type owl:DatatypeProperty ;
+        rdfs:range xsd:string ;
+        rdfs:domain dl:GuidelineStatement ;
+        rdfs:label "text" ;
+        dl:explanation "The words of a statement, exactly as in the guideline." ;
+        dl:comesFrom "guideline text" .
+
+
+###  http://digistructmed.org/digilearn/terms/textForm
+dl:textForm rdf:type owl:DatatypeProperty ;
+            rdfs:range xsd:string ;
+            rdfs:domain dl:GuidelineStatement ;
+            rdfs:label "text form" ;
+            dl:explanation "The form of a statement's text: prose (a sentence in running text), table row (a row of a table) or table unit (Steffan's). It does not say what the statement says: that is Recommendation or Explanation (dl:factKind until 2026-11-17, dl:statementKind until 2026-11-29)." ;
+            dl:comesFrom "our build" .
+
+
+###  http://digistructmed.org/digilearn/terms/title
+dl:title rdf:type owl:DatatypeProperty ;
+         rdfs:range xsd:string ;
+         rdfs:domain dl:Guideline ;
+         rdfs:label "title" ;
+         dl:explanation "The title of a guideline, from its file name." ;
+         dl:comesFrom "Steffan's files (mhh-data)" .
+
+
+###  http://digistructmed.org/digilearn/terms/trigger
+dl:trigger rdf:type owl:DatatypeProperty ;
+           rdfs:range xsd:string ;
+           rdfs:domain dl:RecommendationReading ;
+           rdfs:label "trigger" ;
+           dl:explanation "The words that make it a recommendation, e.g. \"is recommended\"." ;
+           dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" .
+
+
+###  http://digistructmed.org/digilearn/terms/year
+dl:year rdf:type owl:DatatypeProperty ;
+        rdfs:range xsd:gYear ;
+        rdfs:domain dl:Guideline ;
+        rdfs:label "year" ;
+        dl:explanation "The year of a guideline." ;
+        dl:comesFrom "Steffan's files (mhh-data)" .
+
+
+#################################################################
+#    Classes
+#################################################################
+
+###  http://digistructmed.org/digilearn/terms/Assessment
+dl:Assessment rdf:type owl:Class ;
+              rdfs:subClassOf dl:MedicalConcept ;
+              rdfs:label "assessment" ;
+              dl:explanation "A way to examine a patient: a diagnostic test, a measurement or a score." ;
+              dl:comesFrom "our linker (link_concepts.py) with UMLS" ;
+              dl:idPattern "concept/{UMLS CUI}" ;
+              skos:closeMatch june:Evaluation ,
+        ex:Assessment .
+
+
+###  http://digistructmed.org/digilearn/terms/Behaviour
+dl:Behaviour rdf:type owl:Class ;
+             rdfs:subClassOf dl:MedicalConcept ;
+             rdfs:label "behaviour" ;
+             dl:explanation "A habit or way of acting, e.g. alcohol consumption, coping behaviour, food habits." ;
+             dl:comesFrom "our linker (link_concepts.py) with UMLS" ;
+             dl:idPattern "concept/{UMLS CUI}" .
+
+
+###  http://digistructmed.org/digilearn/terms/BodyStructure
+dl:BodyStructure rdf:type owl:Class ;
+                 rdfs:subClassOf dl:MedicalConcept ;
+                 rdfs:label "body structure" ;
+                 dl:explanation "A part of the body, e.g. heart, left ventricle, aortic valve." ;
+                 dl:comesFrom "our linker (link_concepts.py) with UMLS" ;
+                 dl:idPattern "concept/{UMLS CUI}" .
+
+
+###  http://digistructmed.org/digilearn/terms/CareAndFollowUp
+dl:CareAndFollowUp rdf:type owl:Class ;
+                   rdfs:subClassOf dl:Treatment ;
+                   rdfs:label "care and follow up" ;
+                   dl:explanation "How care is organised over time, e.g. follow-up, remote monitoring, referral, cardiac rehabilitation, palliative care." ;
+                   dl:comesFrom "our linker (link_concepts.py) with UMLS" ;
+                   dl:idPattern "concept/{UMLS CUI}" .
+
+
+###  http://digistructmed.org/digilearn/terms/CareProvider
+dl:CareProvider rdf:type owl:Class ;
+                rdfs:label "care provider" ;
+                dl:explanation "Who gives care or decides, e.g. doctor, cardiologist, heart team, health care team, family." ;
+                dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" ;
+                dl:idPattern "care-provider/{the words, lower case, joined by -}" .
+
+
+###  http://digistructmed.org/digilearn/terms/Code
+dl:Code rdf:type owl:Class ;
+        rdfs:label "code" ;
+        dl:explanation "A code of a UMLS concept in one terminology: MeSH (D and 6 digits), RxNorm (digits), LOINC (digits, hyphen, check digit)." ;
+        dl:comesFrom "UMLS 2026AB (the user's licence)" ;
+        dl:idPattern "code/{terminology}/{code}" .
+
+
+###  http://digistructmed.org/digilearn/terms/ConceptLinkSet
+dl:ConceptLinkSet rdf:type owl:Class ;
+                  rdfs:label "concept link set" ;
+                  dl:explanation "The UMLS concepts one mention could mean, the one chosen, and why." ;
+                  dl:comesFrom "our linker (link_concepts.py) with UMLS" ;
+                  dl:idPattern "linkset/{fact id}_{first character}" .
+
+
+###  http://digistructmed.org/digilearn/terms/Condition
+dl:Condition rdf:type owl:Class ;
+             rdfs:subClassOf dl:MedicalConcept ;
+             rdfs:label "condition" ;
+             dl:explanation "Something a patient has: a disease or a symptom." ;
+             dl:comesFrom "our linker (link_concepts.py) with UMLS" ;
+             dl:idPattern "concept/{UMLS CUI}" ;
+             skos:closeMatch june:ClinicalCondition ,
+        ex:Condition .
+
+
+###  http://digistructmed.org/digilearn/terms/ConditionClaim
+dl:ConditionClaim rdf:type owl:Class ;
+                  rdfs:subClassOf dl:MedicalClaim ;
+                  rdfs:label "condition claim" ;
+                  dl:explanation "A claim about a treatment and a condition: the treatment treats it, prevents it, or can cause it as a side effect. The parent of the treatment, prevention and side-effect claims; it carries dl:conditionConcept (EER of 1 Dec 2026, page A)." ;
+                  dl:comesFrom "our build" .
+
+
+###  http://digistructmed.org/digilearn/terms/Device
+dl:Device rdf:type owl:Class ;
+          rdfs:subClassOf dl:Treatment ;
+          rdfs:label "device" ;
+          dl:explanation "A medical device used to treat, e.g. ICD, CRT, pacemaker, left ventricular assist device." ;
+          dl:comesFrom "our linker (link_concepts.py) with UMLS" ;
+          dl:idPattern "concept/{UMLS CUI}" ;
+          skos:closeMatch june:Device .
+
+
+###  http://digistructmed.org/digilearn/terms/DiagnosticProcedure
+dl:DiagnosticProcedure rdf:type owl:Class ;
+                       rdfs:subClassOf dl:DiagnosticTest ;
+                       rdfs:label "diagnostic procedure" ;
+                       dl:explanation "A test done on the patient, e.g. echocardiography, ECG, cardiac MRI, exercise testing, right heart catheterization." ;
+                       dl:comesFrom "our linker (link_concepts.py) with UMLS" ;
+                       dl:idPattern "concept/{UMLS CUI}" ;
+                       skos:closeMatch june:ExerciseTest ,
+        june:Imaging ,
+        june:InvasiveTest .
+
+
+###  http://digistructmed.org/digilearn/terms/DiagnosticTest
+dl:DiagnosticTest rdf:type owl:Class ;
+                  rdfs:subClassOf dl:Assessment ;
+                  rdfs:label "diagnostic test" ;
+                  dl:explanation "A test done to find out what a patient has." ;
+                  dl:comesFrom "our linker (link_concepts.py) with UMLS" ;
+                  dl:idPattern "concept/{UMLS CUI}" ;
+                  skos:closeMatch june:Evaluation .
+
+
+###  http://digistructmed.org/digilearn/terms/Disease
+dl:Disease rdf:type owl:Class ;
+           rdfs:subClassOf dl:Condition ;
+           rdfs:label "disease" ;
+           dl:explanation "An illness: UMLS types it as a disease, syndrome, mental disorder, cancer, injury, abnormality or pathologic function. E.g. heart failure with reduced ejection fraction, atrial fibrillation." ;
+           dl:comesFrom "our linker (link_concepts.py) with UMLS" ;
+           dl:idPattern "concept/{UMLS CUI}" ;
+           skos:closeMatch june:Disease .
+
+
+###  http://digistructmed.org/digilearn/terms/Dose
+dl:Dose rdf:type owl:Class ;
+        rdfs:label "dose" ;
+        dl:explanation "How much of a medication and how often, as the guideline writes it, e.g. \"25 mg once daily\"." ;
+        dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" ;
+        dl:idPattern "dose/{fact id}_{first character}_{character after the last}" .
+
+
+###  http://digistructmed.org/digilearn/terms/EducationAndCounselling
+dl:EducationAndCounselling rdf:type owl:Class ;
+                           rdfs:subClassOf dl:Treatment ;
+                           rdfs:label "education and counselling" ;
+                           dl:explanation "Teaching and advice for patients and families, e.g. patient education, counselling, shared decision making." ;
+                           dl:comesFrom "our linker (link_concepts.py) with UMLS" ;
+                           dl:idPattern "concept/{UMLS CUI}" .
+
+
+###  http://digistructmed.org/digilearn/terms/Explanation
+dl:Explanation rdf:type owl:Class ;
+               rdfs:subClassOf dl:GuidelineStatement ;
+               rdfs:label "explanation" ;
+               dl:explanation "A statement that recommends nothing: background, definitions, study results, lists." ;
+               dl:comesFrom "guideline text; the decision by our build" ;
+               dl:idPattern "fact/{fact id}" ;
+               skos:closeMatch june:Explanation .
+
+
+###  http://digistructmed.org/digilearn/terms/Food
+dl:Food rdf:type owl:Class ;
+        rdfs:subClassOf dl:MedicalConcept ;
+        rdfs:label "food" ;
+        dl:explanation "A food or drink a statement names, e.g. salt, alcoholic beverages, fruit." ;
+        dl:comesFrom "our linker (link_concepts.py) with UMLS" ;
+        dl:idPattern "concept/{UMLS CUI}" .
+
+
+###  http://digistructmed.org/digilearn/terms/Guideline
+dl:Guideline rdf:type owl:Class ;
+             rdfs:label "guideline" ;
+             dl:explanation "One guideline document (PDF) of the MHH collection: 204 documents." ;
+             dl:comesFrom "Steffan's files (mhh-data)" ;
+             dl:idPattern "guideline/{author-year-title}_{first 12 characters of the PDF's SHA-256}" ;
+             skos:closeMatch june:guidline ,
+        ex:Guideline .
+
+
+###  http://digistructmed.org/digilearn/terms/GuidelineStatement
+dl:GuidelineStatement rdf:type owl:Class ;
+                      rdfs:label "guideline statement" ;
+                      dl:explanation "One sentence or table row of a guideline: a recommendation or an explanation. Reference titles, author lists, sentences cut off halfway and an interview study are left out." ;
+                      dl:comesFrom "guideline text" ;
+                      dl:idPattern "fact/{fact id: the first 12 characters (0-9, a-f) of the SHA-1 of the source file and the text}" .
+
+
+###  http://digistructmed.org/digilearn/terms/InteractionClaim
+dl:InteractionClaim rdf:type owl:Class ;
+                    rdfs:subClassOf dl:MedicalClaim ;
+                    rdfs:label "interaction claim" ;
+                    dl:explanation "Two medications affect each other, e.g. digoxin and amiodarone." ;
+                    dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" ;
+                    dl:idPattern "interaction/{fact id}_r{number}" .
+
+
+###  http://digistructmed.org/digilearn/terms/LaboratoryTest
+dl:LaboratoryTest rdf:type owl:Class ;
+                  rdfs:subClassOf dl:DiagnosticTest ;
+                  rdfs:label "laboratory test" ;
+                  dl:explanation "A test on blood, urine or tissue in a laboratory, e.g. natriuretic peptides, potassium, genetic testing." ;
+                  dl:comesFrom "our linker (link_concepts.py) with UMLS" ;
+                  dl:idPattern "concept/{UMLS CUI}" ;
+                  skos:closeMatch june:LaboratoryTest .
+
+
+###  http://digistructmed.org/digilearn/terms/LifestyleIntervention
+dl:LifestyleIntervention rdf:type owl:Class ;
+                         rdfs:subClassOf dl:Treatment ;
+                         rdfs:label "lifestyle intervention" ;
+                         dl:explanation "A change in daily life that helps, e.g. exercise training, walking, weight loss, smoking cessation, salt restriction." ;
+                         dl:comesFrom "our linker (link_concepts.py) with UMLS" ;
+                         dl:idPattern "concept/{UMLS CUI}" .
+
+
+###  http://digistructmed.org/digilearn/terms/MarkedPhrase
+dl:MarkedPhrase rdf:type owl:Class ;
+                rdfs:label "marked phrase" ;
+                dl:explanation "A phrase the model marked in a statement with a label such as MEDICATION or POPULATION, e.g. \"Dapagliflozin\" as MEDICATION. Linked to the UMLS concept it stands for." ;
+                dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" ;
+                dl:idPattern "entity/{fact id}_{first character}_{character after the last}" .
+
+
+###  http://digistructmed.org/digilearn/terms/Measurement
+dl:Measurement rdf:type owl:Class ;
+               rdfs:subClassOf dl:Assessment ;
+               rdfs:label "measurement" ;
+               dl:explanation "A value that is measured, e.g. left ventricular ejection fraction, heart rate, blood pressure." ;
+               dl:comesFrom "our linker (link_concepts.py) with UMLS" ;
+               dl:idPattern "concept/{UMLS CUI}" .
+
+
+###  http://digistructmed.org/digilearn/terms/MedicalClaim
+dl:MedicalClaim rdf:type owl:Class ;
+                rdfs:label "medical claim" ;
+                dl:explanation "One medical fact a statement says, made from what the model read and checked by code; it always points to its statement." ;
+                dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" ;
+                dl:idPattern "{kind}/{fact id}_r{number of the relation in that fact}" .
+
+
+###  http://digistructmed.org/digilearn/terms/MedicalConcept
+dl:MedicalConcept rdf:type owl:Class ;
+                  rdfs:subClassOf dl:UMLSConcept ;
+                  rdfs:label "medical concept" ;
+                  dl:explanation "Anything health-related a guideline names that UMLS knows: illnesses, treatments, tests, body parts, foods, behaviours. It is the UMLS concept's own node, typed by its kinds (Heart is one node, a BodyStructure and a UMLSConcept). Every medical concept is a UMLS concept (subclass since 2026-11-29, as on page D of EER v3)." ;
+                  dl:comesFrom "our linker (link_concepts.py) with UMLS" ;
+                  dl:idPattern "concept/{UMLS CUI}" ;
+                  skos:closeMatch ex:MedicalConcept .
+
+
+###  http://digistructmed.org/digilearn/terms/Medication
+dl:Medication rdf:type owl:Class ;
+              rdfs:subClassOf dl:Treatment ;
+              rdfs:label "medication" ;
+              dl:explanation "A medicine or drug class, e.g. dapagliflozin, beta blockers. A dose is linked with dl:hasDose, not a kind of medication." ;
+              dl:comesFrom "our linker (link_concepts.py) with UMLS" ;
+              dl:idPattern "concept/{UMLS CUI}" ;
+              skos:closeMatch june:Drug ,
+        ex:Drug .
+
+
+###  http://digistructmed.org/digilearn/terms/Mention
+dl:Mention rdf:type owl:Class ;
+           rdfs:label "mention" ;
+           dl:explanation "A run of words in a statement the linker matched to UMLS names, e.g. \"HFrEF\" at characters 82-87." ;
+           dl:comesFrom "our linker (link_concepts.py) with UMLS" ;
+           dl:idPattern "mention/{fact id}_{first character}" .
+
+
+###  http://digistructmed.org/digilearn/terms/ModelRun
+dl:ModelRun rdf:type owl:Class ;
+            rdfs:label "model run" ;
+            dl:explanation "Which model read the statements, with which settings and on which dates, so every model-made node can be traced." ;
+            dl:comesFrom "build_level4.py" ;
+            dl:idPattern "annotation-run/level4" .
+
+
+
+###  http://digistructmed.org/digilearn/terms/OutcomeClaim
+dl:OutcomeClaim rdf:type owl:Class ;
+                rdfs:subClassOf dl:MedicalClaim ;
+                rdfs:label "outcome claim" ;
+                dl:explanation "A treatment changes an outcome, e.g. dapagliflozin reduces HF hospitalization." ;
+                dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" ;
+                dl:idPattern "outcome-claim/{fact id}_r{number}" .
+
+
+###  http://digistructmed.org/digilearn/terms/Page
+dl:Page rdf:type owl:Class ;
+        rdfs:label "page" ;
+        dl:explanation "One page of a guideline PDF with its full transcribed text." ;
+        dl:comesFrom "Steffan's page transcriptions" ;
+        dl:idPattern "page/{SHA-256 of the PDF, 64 characters}_p{page number, 4 digits}" .
+
+
+###  http://digistructmed.org/digilearn/terms/PageConceptLink
+dl:PageConceptLink rdf:type owl:Class ;
+                   rdfs:label "page concept link" ;
+                   dl:explanation "A helper count: how often one page names one UMLS concept." ;
+                   dl:comesFrom "our build" ;
+                   dl:idPattern "page-concept/{page id}_{UMLS CUI}" .
+
+
+###  http://digistructmed.org/digilearn/terms/PatientGroup
+dl:PatientGroup rdf:type owl:Class ;
+                rdfs:label "patient group" ;
+                dl:explanation "The patients a recommendation is for, as the guideline words it, e.g. \"patients with HFrEF\", \"pregnant women\", \"older adults\". Described by age group, sex and pregnancy status, and linked to the conditions and stages that define it." ;
+                dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code; characteristics by our build" ;
+                dl:idPattern "patient-group/{the words, lower case, joined by -}" .
+
+
+###  http://digistructmed.org/digilearn/terms/PreventionClaim
+dl:PreventionClaim rdf:type owl:Class ;
+                   rdfs:subClassOf dl:ConditionClaim ;
+                   rdfs:label "prevention claim" ;
+                   dl:explanation "A treatment prevents a condition, e.g. an ICD prevents sudden cardiac death." ;
+                   dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" ;
+                   dl:idPattern "prevents/{fact id}_r{number}" .
+
+
+###  http://digistructmed.org/digilearn/terms/Procedure
+dl:Procedure rdf:type owl:Class ;
+             rdfs:subClassOf dl:Treatment ;
+             rdfs:label "procedure" ;
+             dl:explanation "A therapeutic or preventive procedure, e.g. catheter ablation, PCI, CABG, heart transplantation, vaccination." ;
+             dl:comesFrom "our linker (link_concepts.py) with UMLS" ;
+             dl:idPattern "concept/{UMLS CUI}" ;
+             skos:closeMatch june:ClinicalProcedure .
+
+
+###  http://digistructmed.org/digilearn/terms/Recommendation
+dl:Recommendation rdf:type owl:Class ;
+                  rdfs:subClassOf dl:GuidelineStatement ;
+                  rdfs:label "recommendation" ;
+                  dl:explanation "A statement that recommends something: it has a grade, says \"is recommended\", \"should\", \"avoid\" and the like, or the model read a recommendation in it." ;
+                  dl:comesFrom "guideline text; the decision by our build" ;
+                  dl:idPattern "fact/{fact id}" ;
+                  skos:closeMatch june:Recommendation ,
+        ex:Recommendation .
+
+
+###  http://digistructmed.org/digilearn/terms/RecommendationReading
+dl:RecommendationReading rdf:type owl:Class ;
+                         rdfs:label "recommendation reading" ;
+                         dl:explanation "The recommendation the model read in a statement: for or against, how strongly, what, for whom." ;
+                         dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" ;
+                         dl:idPattern "assertion/{fact id}_a{number}" .
+
+
+###  http://digistructmed.org/digilearn/terms/RelationReading
+dl:RelationReading rdf:type owl:Class ;
+                   rdfs:label "relation reading" ;
+                   dl:explanation "A link the model read between two marked phrases: TREATS, PREVENTS, CAUSES_ADVERSE_EVENT, INTERACTS_WITH, HAS_OUTCOME, ASSOCIATED_WITH, CAUSES. The medical claims are made from these." ;
+                   dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" ;
+                   dl:idPattern "relation/{fact id}_r{number}" .
+
+
+###  http://digistructmed.org/digilearn/terms/Score
+dl:Score rdf:type owl:Class ;
+         rdfs:subClassOf dl:Assessment ;
+         rdfs:label "score" ;
+         dl:explanation "A value on a rating scale, e.g. calcium score, symptom severity score." ;
+         dl:comesFrom "our linker (link_concepts.py) with UMLS" ;
+         dl:idPattern "concept/{UMLS CUI}" ;
+         skos:closeMatch june:RiskScore .
+
+
+###  http://digistructmed.org/digilearn/terms/SeverityStage
+dl:SeverityStage rdf:type owl:Class ;
+                 rdfs:subClassOf dl:MedicalConcept ;
+                 rdfs:label "severity stage" ;
+                 dl:explanation "How severe an illness is on a fixed scale, e.g. NYHA Class II, Killip Class IV. Not an illness, so nothing treats it." ;
+                 dl:comesFrom "our linker (link_concepts.py) with UMLS" ;
+                 dl:idPattern "concept/{UMLS CUI}" ;
+                 skos:closeMatch june:Stage ,
+        ex:Stage .
+
+
+###  http://digistructmed.org/digilearn/terms/SideEffectClaim
+dl:SideEffectClaim rdf:type owl:Class ;
+                   rdfs:subClassOf dl:ConditionClaim ;
+                   rdfs:label "side effect claim" ;
+                   dl:explanation "A medication or treatment can cause a condition as a side effect, e.g. ACE inhibitors cause cough." ;
+                   dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" ;
+                   dl:idPattern "side-effect/{fact id}_r{number}" ;
+                   skos:closeMatch ex:AdverseEvent .
+
+
+###  http://digistructmed.org/digilearn/terms/Symptom
+dl:Symptom rdf:type owl:Class ;
+           rdfs:subClassOf dl:Condition ;
+           rdfs:label "symptom" ;
+           dl:explanation "Something a patient feels or a doctor observes: UMLS types it only as a sign, symptom or finding. E.g. hypotension, bradycardia, decreased body weight." ;
+           dl:comesFrom "our linker (link_concepts.py) with UMLS" ;
+           dl:idPattern "concept/{UMLS CUI}" ;
+           skos:closeMatch june:Symptom .
+
+
+###  http://digistructmed.org/digilearn/terms/Treatment
+dl:Treatment rdf:type owl:Class ;
+             rdfs:subClassOf dl:MedicalConcept ;
+             rdfs:label "treatment" ;
+             dl:explanation "Anything done to help a patient: medication, devices, procedures, lifestyle changes, education, and care and follow-up." ;
+             dl:comesFrom "our linker (link_concepts.py) with UMLS" ;
+             dl:idPattern "concept/{UMLS CUI}" ;
+             skos:closeMatch june:Intervention ,
+        ex:Therapy .
+
+
+###  http://digistructmed.org/digilearn/terms/TreatmentClaim
+dl:TreatmentClaim rdf:type owl:Class ;
+                  rdfs:subClassOf dl:ConditionClaim ;
+                  rdfs:label "treatment claim" ;
+                  dl:explanation "A treatment treats a condition, e.g. dapagliflozin treats HFrEF. Made only when both have a UMLS concept of the right kind." ;
+                  dl:comesFrom "the model (Level-4, gpt-oss-20b), checked by code" ;
+                  dl:idPattern "treats/{fact id}_r{number}" ;
+                  skos:closeMatch ex:Treats .
+
+
+###  http://digistructmed.org/digilearn/terms/UMLSConcept
+dl:UMLSConcept rdf:type owl:Class ;
+               rdfs:label "UMLS concept" ;
+               dl:explanation "One UMLS concept: its ID, English name, definition and what UMLS relates it to. A medical concept is the same node with its kind as a further type." ;
+               dl:comesFrom "UMLS 2026AB (the user's licence)" ;
+               dl:idPattern "concept/{UMLS CUI: C and 7 digits}" ;
+               skos:closeMatch ex:AnnotationConcept .
+
+
+#################################################################
+#    Disjoint classes (the circles marked d in the EER; owl:disjointWith)
+#################################################################
+
+# Not disjoint on purpose (circles marked o): the kinds of concept under MedicalConcept (2 concepts are Food and a
+# Treatment) and the kinds of Treatment (1 concept is both Medication and Device).
+
+# The main boxes of the EER: no node is in two of them.
+dl:Guideline owl:disjointWith dl:Page , dl:GuidelineStatement , dl:MedicalClaim , dl:RecommendationReading , dl:RelationReading , dl:MarkedPhrase , dl:Mention , dl:ConceptLinkSet , dl:UMLSConcept , dl:Code , dl:Dose , dl:PatientGroup , dl:CareProvider , dl:ModelRun , dl:PageConceptLink .
+dl:Page owl:disjointWith dl:GuidelineStatement , dl:MedicalClaim , dl:RecommendationReading , dl:RelationReading , dl:MarkedPhrase , dl:Mention , dl:ConceptLinkSet , dl:UMLSConcept , dl:Code , dl:Dose , dl:PatientGroup , dl:CareProvider , dl:ModelRun , dl:PageConceptLink .
+dl:GuidelineStatement owl:disjointWith dl:MedicalClaim , dl:RecommendationReading , dl:RelationReading , dl:MarkedPhrase , dl:Mention , dl:ConceptLinkSet , dl:UMLSConcept , dl:Code , dl:Dose , dl:PatientGroup , dl:CareProvider , dl:ModelRun , dl:PageConceptLink .
+dl:MedicalClaim owl:disjointWith dl:RecommendationReading , dl:RelationReading , dl:MarkedPhrase , dl:Mention , dl:ConceptLinkSet , dl:UMLSConcept , dl:Code , dl:Dose , dl:PatientGroup , dl:CareProvider , dl:ModelRun , dl:PageConceptLink .
+dl:RecommendationReading owl:disjointWith dl:RelationReading , dl:MarkedPhrase , dl:Mention , dl:ConceptLinkSet , dl:UMLSConcept , dl:Code , dl:Dose , dl:PatientGroup , dl:CareProvider , dl:ModelRun , dl:PageConceptLink .
+dl:RelationReading owl:disjointWith dl:MarkedPhrase , dl:Mention , dl:ConceptLinkSet , dl:UMLSConcept , dl:Code , dl:Dose , dl:PatientGroup , dl:CareProvider , dl:ModelRun , dl:PageConceptLink .
+dl:MarkedPhrase owl:disjointWith dl:Mention , dl:ConceptLinkSet , dl:UMLSConcept , dl:Code , dl:Dose , dl:PatientGroup , dl:CareProvider , dl:ModelRun , dl:PageConceptLink .
+dl:Mention owl:disjointWith dl:ConceptLinkSet , dl:UMLSConcept , dl:Code , dl:Dose , dl:PatientGroup , dl:CareProvider , dl:ModelRun , dl:PageConceptLink .
+dl:ConceptLinkSet owl:disjointWith dl:UMLSConcept , dl:Code , dl:Dose , dl:PatientGroup , dl:CareProvider , dl:ModelRun , dl:PageConceptLink .
+dl:UMLSConcept owl:disjointWith dl:Code , dl:Dose , dl:PatientGroup , dl:CareProvider , dl:ModelRun , dl:PageConceptLink .
+dl:Code owl:disjointWith dl:Dose , dl:PatientGroup , dl:CareProvider , dl:ModelRun , dl:PageConceptLink .
+dl:Dose owl:disjointWith dl:PatientGroup , dl:CareProvider , dl:ModelRun , dl:PageConceptLink .
+dl:PatientGroup owl:disjointWith dl:CareProvider , dl:ModelRun , dl:PageConceptLink .
+dl:CareProvider owl:disjointWith dl:ModelRun , dl:PageConceptLink .
+dl:ModelRun owl:disjointWith dl:PageConceptLink .
+
+# A statement is a recommendation or an explanation, never both (EER page A, circle d).
+dl:Recommendation owl:disjointWith dl:Explanation .
+
+# A claim has exactly one kind (EER page A, both circles d).
+dl:ConditionClaim owl:disjointWith dl:OutcomeClaim , dl:InteractionClaim .
+dl:TreatmentClaim owl:disjointWith dl:PreventionClaim , dl:SideEffectClaim , dl:OutcomeClaim , dl:InteractionClaim .
+dl:PreventionClaim owl:disjointWith dl:SideEffectClaim , dl:OutcomeClaim , dl:InteractionClaim .
+dl:SideEffectClaim owl:disjointWith dl:OutcomeClaim , dl:InteractionClaim .
+dl:OutcomeClaim owl:disjointWith dl:InteractionClaim .
+
+# Condition (EER page D, circle d).
+dl:Disease owl:disjointWith dl:Symptom .
+
+# Assessment (EER page D, circle d).
+dl:DiagnosticTest owl:disjointWith dl:Measurement , dl:Score .
+dl:Measurement owl:disjointWith dl:Score .
+
+# DiagnosticTest (EER page D, circle d).
+dl:DiagnosticProcedure owl:disjointWith dl:LaboratoryTest .
